@@ -127,6 +127,10 @@
     .group-title { display: flex; align-items: center; gap: 7px; margin: 9px 0 5px; color: var(--sub); font-size: 11px; font-weight: 650; }
     .group-title::after { content: ""; flex: 1; height: 1px; background: var(--line); }
     .entry { margin: 0 0 5px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); overflow: hidden; }
+    .entry { position: relative; }
+    .chevron { position: absolute; top: 2px; right: 3px; width: 28px; height: 28px; border: 0; background: transparent; color: var(--sub); }
+    .chevron:hover { color: var(--ink); background: var(--hover); }
+    .destination { max-width: 430px; margin: 60px auto; padding: 18px; background: var(--panel); color: var(--ink); }
     .item {
       width: 100%;
       display: grid;
@@ -134,7 +138,7 @@
       align-items: start;
       gap: 8px;
       text-align: start;
-      padding: 7px 8px;
+      padding: 7px 34px 7px 8px;
       color: var(--ink);
       background: transparent;
       border: 0;
@@ -153,7 +157,7 @@
     .entry[data-unread="true"] > .item .app { font-weight: 700; color: var(--ink); }
     .excerpt, .metadata { color: var(--sub); font-size: 11px; }
     .metadata { text-align: end; }
-    .item:not([aria-expanded="true"]) .excerpt { margin-top: 1px; }
+    .item .excerpt { margin-top: 1px; }
     .unread-symbol { color: var(--blue); margin-inline-start: 7px; font-size: 11px; font-weight: 650; }
     .details { border-top: 1px solid var(--line); padding: 7px 8px; }
     .details p { margin: 0 0 7px; overflow-wrap: anywhere; white-space: pre-wrap; }
@@ -193,6 +197,10 @@
           <span aria-hidden="true">⏻</span>
         </div>
       </div>
+      <section class="destination" hidden>
+        <small></small><h2></h2><p></p>
+        <button type="button" class="control">Zurück zur Inbox</button>
+      </section>
       <section class="panel" id="panel" aria-label="Benachrichtigungen">
         <div class="tools">
           <div class="filters" role="group" aria-label="Meldungen filtern">
@@ -308,7 +316,23 @@
       );
     }
 
+    const destination = desktop.querySelector('.destination');
+    const back = destination.querySelector('button');
+    function returnToInbox() {
+      destination.hidden = true;
+      panel.hidden = false;
+      bell.setAttribute('aria-expanded', 'true');
+      (buttons.get(selected) || list).focus();
+    }
+    back.addEventListener('click', returnToInbox);
+    back.addEventListener('keydown', event => {
+      if (event.key === 'Escape') {
+        event.stopPropagation();
+        returnToInbox();
+      }
+    });
     function setPanel(open) {
+      destination.hidden = true;
       panel.hidden = !open;
       if (open) {
         search.value = '';
@@ -402,13 +426,35 @@
       button.id = 'row-' + key;
       button.dataset.key = key;
       button.addEventListener('focus', () => { selected = key; });
-      button.addEventListener('click', () => {
+      const chevron = make('button', 'chevron', isExpanded ? '⌃' : '⌄');
+      chevron.title = isExpanded ? 'Details schließen' : 'Details anzeigen';
+      chevron.setAttribute('aria-label', chevron.title + ' · ' + top.app);
+      chevron.setAttribute('aria-expanded', isExpanded);
+      function toggleDetails() {
         if (isExpanded) {
           expanded.delete(key);
           items.forEach(item => expanded.delete(item.id));
         } else expanded.add(key);
         if (!grouped && !isExpanded) top.unread = false;
         render(key);
+      }
+      chevron.addEventListener('click', toggleDetails);
+      const hasTarget = !grouped && ['Mail', 'Kalender'].includes(top.app);
+      if (hasTarget) {
+        button.title = top.app + ' öffnen';
+        button.removeAttribute('aria-expanded');
+      }
+      button.addEventListener('click', () => {
+        if (!hasTarget) return toggleDetails();
+        top.unread = false;
+        selected = key;
+        render();
+        setPanel(false);
+        destination.querySelector('small').textContent = top.app + ' · Demo';
+        destination.querySelector('h2').textContent = top.subject;
+        destination.querySelector('p').textContent = top.body;
+        destination.hidden = false;
+        back.focus();
       });
       buttons.set(key, button);
 
@@ -434,11 +480,11 @@
         updateTime(time);
       }
       meta.append(time);
-      if (grouped || top.critical) {
-        meta.append(document.createElement('br'), make('span', top.critical ? 'critical' : '', top.critical ? 'Kritisch' : (unread.length ? '' : items.length + ' Meldungen ') + (isExpanded ? '⌃' : '⌄')));
+      if ((grouped && !unread.length) || top.critical) {
+        meta.append(document.createElement('br'), make('span', top.critical ? 'critical' : '', top.critical ? 'Kritisch' : items.length + ' Meldungen'));
       }
       button.append(icon, main, meta);
-      entry.append(button);
+      entry.append(button, chevron);
 
       if (isExpanded) {
         const details = make('div', 'details');
@@ -575,11 +621,11 @@
         showSearch(true);
       } else if (event.target.matches('.item') && ['ArrowLeft', 'ArrowRight'].includes(event.key)) {
         event.preventDefault();
-        const open = event.target.getAttribute('aria-expanded') === 'true';
+        const open = expanded.has(event.target.dataset.key);
         const right = event.key === 'ArrowRight';
-        if (right !== open) event.target.click();
+        if (right !== open) event.target.nextElementSibling.click();
         else if (right) event.target.parentElement.querySelector('.details .item')?.focus();
-        else event.target.closest('.details')?.previousElementSibling.focus();
+        else event.target.closest('.details')?.parentElement.querySelector('.item').focus();
       } else if (['ArrowDown', 'ArrowUp'].includes(event.key)) {
         event.preventDefault();
         const rows = [...buttons.values()];

@@ -1,4 +1,5 @@
 {
+  "details":"Show details", "collapse":"Hide details",
   "hideOne":"Hide", "copyImage":"Copy image", "copied":"Image copied", "copyFailed":"Copy failed",
   "justNow":"Just now", "minutesAgo":"%1 min ago", "hoursAgo":"%1 h ago",
   "fullHeight":"Full screen height",

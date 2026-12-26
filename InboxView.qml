@@ -9,6 +9,7 @@ import "Model.js" as Model
 Rectangle {
   id: view
   required property var service
+  property var notifications: null
   required property var strings
   signal dismiss()
   readonly property var stateData: service?.snapshot
@@ -105,6 +106,26 @@ Rectangle {
       list.positionViewAtIndex(list.currentIndex, ListView.Contain)
   }
   function activate(index) {
+    const line = lines[index]
+    if (!line) return
+    const row = line.row
+    // Only the running daemon may invoke a sender action. Never replay
+    // commands, links or stale process IDs from the history file.
+    if (line.items.length === 1 && !row.screenshot && row.app.toLowerCase() !== "omasnap") {
+      const live = row.active && typeof notifications?.activate === "function" && notifications.clickable?.(row.key)
+      const target = live ? null : windowFor(row)
+      if (live || target) {
+        if (row.unread) send("read", line.items)
+        const daemon = notifications
+        dismiss()
+        if (live) daemon.activate(row.key, true)
+        else target()
+        return
+      }
+    }
+    toggleDetails(index)
+  }
+  function toggleDetails(index) {
     if (!lines[index]) return
     const line = lines[index]
     selectedKey = line.key
@@ -129,9 +150,18 @@ Rectangle {
     return "󰂚"
   }
   function windowFor(row) {
-    if (!row.app || row.source && row.source !== row.app) return null
-    const windows = ToplevelManager.toplevels.values.filter(w => w.appId && w.appId.toLowerCase() === row.app.toLowerCase())
-    return windows.length === 1 ? windows[0] : null
+    const source = row.source || row.app
+    if (!source) return null
+    const daemon = notifications
+    const win = daemon?.windowForSource?.(source)
+    if (win?.address && daemon.focusWindow) return () => daemon.focusWindow(win)
+    const name = source.toLowerCase()
+    const windows = ToplevelManager.toplevels.values
+    const exact = windows.filter(w => w.appId?.toLowerCase() === name)
+    // Some applications report a shorter name than their window class.
+    const candidates = exact.length || name.length < 4 ? exact
+      : windows.filter(w => w.appId?.toLowerCase().startsWith(name + "-"))
+    return candidates.length === 1 ? () => candidates[0].activate() : null
   }
   onLinesChanged: if (list && list.model) syncList()
   Component.onCompleted: syncList()
@@ -185,10 +215,10 @@ Rectangle {
     const line = lines[index]
     if (!line) return
     if (key === Qt.Key_Right) {
-      if (!expanded.includes(line.key)) activate(index)
+      if (!expanded.includes(line.key)) toggleDetails(index)
       else if (line.items.length > 1) choose(index + 1)
     } else if (expanded.includes(line.key)) {
-      activate(index)
+      toggleDetails(index)
     } else if (line.child) {
       while (index > 0 && lines[index].child) index--
       choose(index)
@@ -452,7 +482,6 @@ Rectangle {
         readonly property bool unread: modelData.unread > 0
         readonly property bool group: modelData.items.length > 1
         readonly property bool showing: view.expanded.includes(modelData.key)
-        readonly property var appWindow: showing && !group ? view.windowFor(row) : null
         width: list.width
         spacing: view.gap
         Label {
@@ -488,6 +517,7 @@ Rectangle {
             id: mouse
             anchors.fill: parent
             hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
             onClicked: view.activate(line.index)
           }
           Column {
@@ -499,7 +529,7 @@ Rectangle {
             RowLayout {
               width: parent.width
               Label {
-                text: line.group ? (line.showing ? "󰅃" : "󰅀") : view.glyph(line.row)
+                text: view.glyph(line.row)
                 font.pixelSize: Style.font.icon
               }
               Label {
@@ -532,6 +562,13 @@ Rectangle {
                 text: view.timeLabel(line.modelData.items)
                 font.pixelSize: Style.font.bodySmall
                 opacity: 0.75
+              }
+              Tool {
+                iconText: line.showing ? "󰅃" : "󰅀"
+                horizontalPadding: Style.spacing.labelGap
+                verticalPadding: 0
+                tooltipText: view.strings.t(line.showing ? "collapse" : "details")
+                onClicked: view.toggleDetails(line.index)
               }
             }
             Label {
@@ -571,14 +608,6 @@ Rectangle {
               visible: line.showing
               items: line.modelData.items
               screenshotKey: preview.visible ? line.row.key : ""
-            }
-            Action {
-              visible: !!line.appWindow
-              text: view.strings.t("app")
-              onClicked: {
-                const target = view.windowFor(line.row)
-                if (target) { view.dismiss(); target.activate() }
-              }
             }
           }
         }
