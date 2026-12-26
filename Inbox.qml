@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Shapes
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
@@ -30,18 +31,52 @@ BarWidget {
     id: bell
     anchors.fill: parent
     bar: root.bar
-    text: !root.dataSet || !root.dataSet.dnd ? "󰂜" : root.dataSet.dnd === "on" ? "󰂛" : "󰂚"
+    hasVisualContent: true
+    labelVisible: false
+    fixedWidth: vertical ? barSize : Style.bar.iconSlot
+    fixedHeight: vertical ? Style.bar.iconSlot : barSize
     tooltipText: strings.t("title") + " · " + strings.t("quiet") + " " + strings.t(root.dataSet?.dnd || "unknown")
     onPressed: button => { if (button === Qt.LeftButton) root.toggle() }
-    Rectangle {
-      visible: !!root.dataSet && root.dataSet.rows.some(row => row.unread)
-      anchors.right: parent.right
-      anchors.top: parent.top
-      anchors.margins: Style.space(3)
-      width: Style.space(5)
-      height: width
-      radius: width / 2
-      color: bell.foreground
+    Item {
+      anchors.centerIn: parent
+      width: 20
+      height: 20
+      scale: Style.spaceReal(20) / 20 * bell.pressScale
+      Shape {
+        anchors.fill: parent
+        preferredRendererType: Shape.CurveRenderer
+        ShapePath {
+          fillColor: "transparent"
+          strokeColor: bell.foreground
+          strokeWidth: 1.4
+          startX: 5
+          startY: 9
+          PathArc { x: 15; y: 9; radiusX: 5; radiusY: 5 }
+          PathLine { x: 15; y: 13 }
+          PathQuad { x: 14; y: 14; controlX: 15; controlY: 14 }
+          PathLine { x: 6; y: 14 }
+          PathQuad { x: 5; y: 13; controlX: 5; controlY: 14 }
+          PathLine { x: 5; y: 9 }
+        }
+      }
+      Rectangle {
+        x: 8.5; y: 15.5
+        width: 3; height: 2; radius: 1
+        color: bell.foreground
+      }
+      Rectangle {
+        visible: root.dataSet?.dnd === "on"
+        x: 2; y: 8.75
+        width: 16; height: 1.5; radius: 0.75
+        rotation: -45
+        color: bell.foreground
+      }
+      Rectangle {
+        visible: !!root.dataSet && root.dataSet.rows.some(row => row.unread)
+        x: 15; y: 0
+        width: 5; height: 5; radius: 2.5
+        color: Commons.Color.accent
+      }
     }
   }
   KeyboardPanel {
