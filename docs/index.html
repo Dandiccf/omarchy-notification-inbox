@@ -65,8 +65,8 @@
     .bar button[aria-expanded="true"]::after { content: ""; position: absolute; width: 13px; height: 2px; left: 50%; bottom: 1px; transform: translateX(-50%); background: var(--blue); border-radius: 2px; }
     .bell { position: relative; display: block; width: 11px; height: 11px; margin: 0 3px; border: 1.5px solid currentColor; border-radius: 6px 6px 2px 2px; }
     .bell::after { content: ""; position: absolute; width: 3px; height: 2px; border-radius: 0 0 3px 3px; background: currentColor; bottom: -4px; left: 2.5px; }
-    .bar button[data-dnd="true"] .bell::before { content: ""; position: absolute; left: -4px; top: 4px; width: 16px; height: 1.5px; transform: rotate(-45deg); background: currentColor; box-shadow: 0 1px var(--bar); }
-    .unread-dot { position: absolute; width: 5px; height: 5px; right: 3px; top: 5px; border-radius: 50%; background: var(--blue); box-shadow: 0 0 0 1px var(--bar); }
+    .bar button[data-dnd="true"] .bell::before { content: ""; position: absolute; left: -4px; top: 4px; width: 16px; height: 1.5px; transform: rotate(-45deg); background: currentColor; box-shadow: 0 0 0 1px var(--bar); }
+    .bar button[data-unread="true"] .bell { background: linear-gradient(transparent 44%, currentColor 45%); }
     .panel {
       margin: 8px 8px 8px auto;
       width: min(458px, calc(100% - 16px));
@@ -166,7 +166,7 @@
         <div class="bar-end">
           <span class="bar-network" aria-hidden="true">◈</span>
           <button type="button" id="bell" aria-label="Benachrichtigungen" aria-controls="panel" aria-expanded="true" data-dnd="false">
-            <span class="bell" aria-hidden="true"></span><span id="unread-dot" class="unread-dot" aria-hidden="true"></span>
+            <span class="bell" aria-hidden="true"></span>
           </button>
           <span aria-hidden="true">⏻</span>
         </div>
@@ -360,7 +360,7 @@
       readAll.disabled = !matches.some(item => item.unread);
       hideAll.disabled = !matches.length;
       const unread = examples.filter(entry => entry.unread && !hiddenIds.has(entry.id)).length;
-      document.getElementById('unread-dot').hidden = !unread;
+      bell.dataset.unread = unread > 0;
       bell.setAttribute('aria-label', 'Benachrichtigungen · ' + unread + ' ungelesen' + (bell.dataset.dnd === 'true' ? ' · Nicht stören ein' : ''));
       feedback.textContent = lastHidden.length ? lastHidden.length + ' ausgeblendet' :
         (matches.length === 1 ? '1 Meldung' : matches.length + ' Meldungen') + (unread ? ' · ' + unread + ' ungelesen' : '');

@@ -31,6 +31,7 @@ BarWidget {
     id: bell
     anchors.fill: parent
     bar: root.bar
+    readonly property bool unread: !!root.dataSet && root.dataSet.rows.some(row => row.unread)
     hasVisualContent: true
     labelVisible: false
     fixedWidth: vertical ? barSize : Style.bar.iconSlot
@@ -46,7 +47,12 @@ BarWidget {
         anchors.fill: parent
         preferredRendererType: Shape.CurveRenderer
         ShapePath {
-          fillColor: "transparent"
+          fillGradient: LinearGradient {
+            y1: 4
+            y2: 14
+            GradientStop { position: 0.44; color: "transparent" }
+            GradientStop { position: 0.45; color: bell.unread ? bell.foreground : "transparent" }
+          }
           strokeColor: bell.foreground
           strokeWidth: 1.4
           startX: 5
@@ -66,16 +72,19 @@ BarWidget {
       }
       Rectangle {
         visible: root.dataSet?.dnd === "on"
-        x: 2; y: 8.75
-        width: 16; height: 1.5; radius: 0.75
+        anchors.centerIn: parent
+        width: 20
+        height: 3.5
+        radius: height / 2
         rotation: -45
-        color: bell.foreground
-      }
-      Rectangle {
-        visible: !!root.dataSet && root.dataSet.rows.some(row => row.unread)
-        x: 15; y: 0
-        width: 5; height: 5; radius: 2.5
-        color: Commons.Color.accent
+        color: Commons.Color.background
+        Rectangle {
+          anchors.centerIn: parent
+          width: parent.width
+          height: 1.5
+          radius: height / 2
+          color: bell.foreground
+        }
       }
     }
   }
