@@ -52,3 +52,10 @@ test("interleaved senders share a stable stack with the newest unread preview", 
   assert.equal(groups(messages, "unread", "", [])[1].items.length, 2)
   assert.equal(groups(messages, "all", "review", []).length, messages.length)
 })
+
+test("read receipts keep open details visible until collapsed in Unread", () => {
+  const read = [{ ...mail, key: "opened", unread: false }]
+  assert.equal(groups(read, "unread", "", ["opened"]).length, 1)
+  assert.equal(groups(read, "unread", "", []).length, 0)
+  assert.equal(groups(read, "all", "", []).length, 1)
+})

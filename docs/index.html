@@ -186,8 +186,8 @@
       <section class="panel" id="panel" aria-label="Benachrichtigungen">
         <div class="tools">
           <div class="filters" role="group" aria-label="Meldungen filtern">
-            <button type="button" class="control" data-filter="all" aria-pressed="true">Alle</button>
-            <button type="button" class="control" data-filter="unread" aria-pressed="false">Ungelesen</button>
+            <button type="button" class="control" data-filter="all" aria-pressed="false">Alle</button>
+            <button type="button" class="control" data-filter="unread" aria-pressed="true">Ungelesen</button>
             <button type="button" class="control" data-filter="active" aria-pressed="false">Aktiv</button>
           </div>
           <div class="icons">
@@ -248,7 +248,7 @@
     const expanded = new Set();
     const hiddenIds = new Set();
     const buttons = new Map();
-    let filter = 'all';
+    let filter = 'unread';
     let lastHidden = [];
     let undoTimer;
     let selected = '';
@@ -264,7 +264,7 @@
       const query = search.value.trim().toLocaleLowerCase('de');
       return examples.filter(entry =>
         !hiddenIds.has(entry.id) &&
-        (filter !== 'unread' || entry.unread) &&
+        (filter !== 'unread' || entry.unread || expanded.has(entry.id)) &&
         (filter !== 'active' || entry.section === 'active') &&
         [entry.app, entry.subject, entry.body].some(value => value.toLocaleLowerCase('de').includes(query))
       );
@@ -272,6 +272,15 @@
 
     function setPanel(open) {
       panel.hidden = !open;
+      if (open) {
+        search.value = '';
+        search.parentElement.hidden = true;
+        find.setAttribute('aria-expanded', 'false');
+        find.textContent = '';
+        selected = '';
+        list.scrollTop = 0;
+        selectFilter('unread');
+      }
       bell.setAttribute('aria-expanded', open);
       if (open) (buttons.get(selected) || list).focus({ preventScroll: true });
     }
@@ -321,8 +330,10 @@
       button.dataset.key = key;
       button.addEventListener('focus', () => { selected = key; });
       button.addEventListener('click', () => {
-        if (isExpanded) expanded.delete(key);
-        else expanded.add(key);
+        if (isExpanded) {
+          expanded.delete(key);
+          items.forEach(item => expanded.delete(item.id));
+        } else expanded.add(key);
         if (!grouped && !isExpanded) top.unread = false;
         render(key);
       });
@@ -377,7 +388,15 @@
         }
         for (const group of groups.values()) list.append(row(group, group.length > 1));
       }
-      if (!matches.length) list.append(make('p', 'empty', 'Keine passenden Meldungen.'));
+      if (!matches.length) {
+        const caughtUp = filter === 'unread' && !search.value.trim();
+        list.append(make('p', 'empty', caughtUp ? 'Keine ungelesenen Meldungen' : 'Keine passenden Meldungen.'));
+        if (caughtUp && examples.some(item => !hiddenIds.has(item.id))) {
+          const showAll = make('button', 'control', 'Alle Meldungen anzeigen');
+          showAll.addEventListener('click', () => selectFilter('all'));
+          list.append(showAll);
+        }
+      }
       list.scrollTop = oldTop;
       readAll.textContent = 'Als gelesen (' + matches.filter(item => item.unread).length + ')';
       hideAll.textContent = 'Ausblenden (' + matches.length + ')';
@@ -399,12 +418,14 @@
         document.querySelectorAll('[data-theme-button]').forEach(choice => choice.setAttribute('aria-pressed', choice === button));
       });
     });
+    function selectFilter(value) {
+      filter = value;
+      expanded.clear();
+      document.querySelectorAll('[data-filter]').forEach(choice => choice.setAttribute('aria-pressed', choice.dataset.filter === value));
+      render();
+    }
     document.querySelectorAll('[data-filter]').forEach(button => {
-      button.addEventListener('click', () => {
-        filter = button.dataset.filter;
-        document.querySelectorAll('[data-filter]').forEach(choice => choice.setAttribute('aria-pressed', choice === button));
-        render();
-      });
+      button.addEventListener('click', () => selectFilter(button.dataset.filter));
     });
     bell.addEventListener('click', () => setPanel(panel.hidden));
     desktop.addEventListener('click', event => {

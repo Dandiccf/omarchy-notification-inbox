@@ -42,6 +42,12 @@ ShellRoot {
     onTriggered: {
       if (step === 0) {
         list = view.children[0].children.find(child => child instanceof ListView)
+        if (view.filter !== "unread" || list.count !== 0) {
+          console.log("DEFAULT FILTER FAIL")
+          Qt.quit()
+          return
+        }
+        view.filter = "all"
         list.positionViewAtIndex(17, ListView.Beginning)
         list.contentY -= 100
       } else {
@@ -71,6 +77,12 @@ ShellRoot {
           view.send("read", group.items)
           if (backend.request.keys.join(",") !== "more,k51,k52,k53") {
             console.log("SELECTION FAIL")
+            Qt.quit()
+            return
+          }
+          view.resetView()
+          if (view.filter !== "unread" || list.count !== 1 || view.lines[0].key !== "more") {
+            console.log("REOPEN FAIL")
             Qt.quit()
             return
           }

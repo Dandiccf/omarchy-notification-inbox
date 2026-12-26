@@ -16,7 +16,8 @@ Rectangle {
   readonly property color tone: Commons.Color.popups.background
   readonly property int gap: width < Style.space(380) ? Style.spacing.labelGap : Style.spacing.rowGap
   color: Qt.rgba(tone.r, tone.g, tone.b, 1)
-  property string filter: "all"
+  property string filter: "unread"
+  onFilterChanged: expanded = []
   property bool settingsOpen: false
   property bool searching: false
   readonly property int unreadCount: rows.filter(row => row.unread).length
@@ -47,7 +48,7 @@ Rectangle {
   function resetView() {
     searching = false
     search.clear()
-    filter = "all"
+    filter = "unread"
     expanded = []
     confirm = ""
     settingsOpen = false
@@ -66,7 +67,11 @@ Rectangle {
     selectedKey = line.key
     list.forceActiveFocus()
     const open = expanded.includes(line.key)
-    expanded = open ? expanded.filter(k => k !== line.key) : expanded.concat(line.key)
+    if (open) {
+      const closing = new Set(line.items.map(item => item.key))
+      closing.add(line.key)
+      expanded = expanded.filter(key => !closing.has(key))
+    } else expanded = expanded.concat(line.key)
     if (!open && line.items.length === 1 && line.row.unread) send("read", line.items)
   }
   function glyph(row) {
@@ -305,7 +310,25 @@ Rectangle {
       highlightMoveDuration: 0
       spacing: view.gap
       boundsBehavior: Flickable.StopAtBounds
-      Label { anchors.centerIn: parent; visible: !list.count; text: view.strings.t("empty") }
+      Column {
+        anchors.centerIn: parent
+        visible: !list.count && !!view.stateData && !view.stateData.error
+        spacing: view.gap
+        readonly property bool caughtUp: view.filter === "unread" && !search.text.trim()
+        Label {
+          anchors.horizontalCenter: parent.horizontalCenter
+          text: view.strings.t(parent.caughtUp ? "caughtUp" : "empty")
+        }
+        Action {
+          anchors.horizontalCenter: parent.horizontalCenter
+          visible: parent.caughtUp && view.rows.length > 0
+          text: view.strings.t("showAll")
+          onClicked: {
+            view.filter = "all"
+            list.forceActiveFocus()
+          }
+        }
+      }
       delegate: Column {
         id: line
         required property int index

@@ -6,7 +6,8 @@ function groups(rows, filter, search, opened) {
   const query = search.trim().toLocaleLowerCase()
   for (const row of rows) {
     if (filter === "active" && !row.active) continue
-    if (filter === "unread" && !row.unread) continue
+    // Opening details marks a message read. Keep it on screen until closed.
+    if (filter === "unread" && !row.unread && !opened.includes(row.key)) continue
     if (query && ![row.app, row.source, row.summary, row.body].some(s => s.toLocaleLowerCase().includes(query))) continue
 
     const app = row.app.trim()
