@@ -27,22 +27,16 @@ BarWidget {
   function close() { popup.open = false }
   function toggle() { if (opened) close(); else open() }
   Commons.Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
-  WidgetButton {
+  BarIconButton {
     id: bell
     anchors.fill: parent
     bar: root.bar
     readonly property bool unread: !!root.dataSet && root.dataSet.rows.some(row => row.unread)
-    hasVisualContent: true
-    labelVisible: false
-    fixedWidth: vertical ? barSize : Style.bar.iconSlot
-    fixedHeight: vertical ? Style.bar.iconSlot : barSize
     tooltipText: strings.t("title") + " · " + strings.t("quiet") + " " + strings.t(root.dataSet?.dnd || "unknown")
     onPressed: button => { if (button === Qt.LeftButton) root.toggle() }
-    Item {
-      anchors.centerIn: parent
+    iconComponent: Item {
       width: 20
       height: 20
-      scale: Style.spaceReal(20) / 20 * bell.pressScale
       Shape {
         anchors.fill: parent
         preferredRendererType: Shape.CurveRenderer
@@ -77,7 +71,7 @@ BarWidget {
         height: 3.5
         radius: height / 2
         rotation: -45
-        color: Commons.Color.background
+        color: bell.bar ? bell.bar.background : Commons.Color.bar.background
         Rectangle {
           anchors.centerIn: parent
           width: parent.width
@@ -93,9 +87,8 @@ BarWidget {
     anchorItem: bell
     owner: root
     bar: root.bar
-    padding: Style.space(10)
     contentWidth: fittedContentWidth(Style.space(480))
-    contentHeight: cappedContentHeight(Style.space(570))
+    contentHeight: cappedContentHeight(Style.space(620))
     focusTarget: loadedContent
     content: Component {
       InboxView {

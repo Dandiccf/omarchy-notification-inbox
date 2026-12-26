@@ -14,7 +14,7 @@ Rectangle {
   readonly property var stateData: service?.snapshot
   readonly property color ink: Commons.Color.popups.text
   readonly property color tone: Commons.Color.popups.background
-  readonly property int gap: Style.space(width < Style.space(380) ? 4 : 7)
+  readonly property int gap: width < Style.space(380) ? Style.spacing.labelGap : Style.spacing.rowGap
   color: Qt.rgba(tone.r, tone.g, tone.b, 1)
   property string filter: "all"
   property bool settingsOpen: false
@@ -27,7 +27,6 @@ Rectangle {
   })
   readonly property var lines: Model.groups(rows, filter, search.text, expanded)
   readonly property var matches: lines.filter(line => !line.child).reduce((items, line) => items.concat(line.items), [])
-  function tint(alpha) { return Qt.rgba(ink.r, ink.g, ink.b, alpha) }
   function number(value) { return Commons.I18n.formatNumber(value) }
   function count(key, n) { return strings.tn(key, n).arg(number(n)) }
   function send(action, items) {
@@ -113,8 +112,7 @@ Rectangle {
     focusable: true
     bordered: true
     fontSize: Style.font.bodySmall
-    horizontalPadding: Style.space(6)
-    verticalPadding: Style.space(5)
+    foreground: view.ink
   }
   component Actions: Flow {
     required property var items
@@ -225,30 +223,13 @@ Rectangle {
         }
       }
     }
-    Rectangle {
+    TextField {
+      id: search
       Layout.fillWidth: true
-      implicitHeight: Style.space(34)
-      color: "transparent"
-      radius: Style.cornerRadius
-      border.color: search.activeFocus ? Commons.Color.accent : view.tint(0.3)
-      TextInput {
-        id: search
-        anchors.fill: parent
-        anchors.margins: view.gap
-        clip: true
-        activeFocusOnTab: true
-        font.family: Style.font.family
-        font.pixelSize: Style.font.body
-        verticalAlignment: TextInput.AlignVCenter
-        color: view.ink
-        maximumLength: 160
-        Label {
-          anchors.verticalCenter: parent.verticalCenter
-          visible: !search.text && !search.activeFocus
-          opacity: 0.75
-          text: view.strings.t("search")
-        }
-      }
+      foreground: view.ink
+      placeholderText: view.strings.t("search")
+      maximumLength: 160
+      activeFocusOnTab: true
     }
     Flow {
       Layout.fillWidth: true
@@ -291,13 +272,16 @@ Rectangle {
           font.bold: true
           opacity: 0.8
         }
-        Rectangle {
-          width: parent.width - (line.modelData.child ? Style.space(16) : 0)
+        BorderSurface {
+          readonly property bool focused: list.currentIndex === line.index && (list.activeFocus || view.activeFocus)
+          readonly property bool hot: mouse.containsMouse
+          width: parent.width - (line.modelData.child ? Style.spacing.panelPadding : 0)
           anchors.right: parent.right
-          height: content.implicitHeight + 2 * view.gap
+          padding: view.gap
+          height: content.implicitHeight + contentTopInset + contentBottomInset
           radius: Style.cornerRadius
-          color: view.tint(mouse.containsMouse ? 0.11 : 0.045)
-          border.color: list.currentIndex === line.index && (list.activeFocus || view.activeFocus) ? Commons.Color.accent : view.tint(0.16)
+          color: Style.controlFill(focused, hot, view.ink, Commons.Color.accent)
+          borderSpec: Border.controlSpec(focused ? "focus" : hot ? "hover-cursor" : "normal", view.ink, Commons.Color.accent)
           MouseArea {
             id: mouse
             anchors.fill: parent
@@ -306,10 +290,10 @@ Rectangle {
           }
           Column {
             id: content
-            x: view.gap
-            y: view.gap
-            width: parent.width - 2 * view.gap
-            spacing: Style.space(3)
+            x: parent.contentLeftInset
+            y: parent.contentTopInset
+            width: parent.width - parent.contentLeftInset - parent.contentRightInset
+            spacing: Style.spacing.labelGap
             RowLayout {
               width: parent.width
               Label { text: view.glyph(line.row); font.pixelSize: Style.font.icon }
