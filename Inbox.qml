@@ -31,6 +31,8 @@ BarWidget {
     id: bell
     anchors.fill: parent
     bar: root.bar
+    // Match symbolic Tray icons even when the transparent bar adjusts widget contrast.
+    foreground: bar ? bar.foreground : Commons.Color.foreground
     readonly property bool unread: !!root.dataSet && root.dataSet.rows.some(row => row.unread)
     tooltipText: strings.t("title") + " · " + strings.t("quiet") + " " + strings.t(root.dataSet?.dnd || "unknown")
     onPressed: button => { if (button === Qt.LeftButton) root.toggle() }
