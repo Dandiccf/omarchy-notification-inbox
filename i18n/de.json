@@ -1,4 +1,5 @@
 {
+  "new":"Neu", "newCount":"%1 von %2 neu", "unreadCount":"%1 ungelesen",
   "title":"Benachrichtigungen", "quiet":"Nicht stören", "on":"Ein", "off":"Aus", "unknown":"?",
   "all":"Alle", "active":"Aktiv", "history":"Verlauf", "unread":"Ungelesen",
   "search":"Meldungen durchsuchen", "read":"Als gelesen (%1)", "hide":"Ausblenden (%1)",

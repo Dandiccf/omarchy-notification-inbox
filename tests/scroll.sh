@@ -13,6 +13,8 @@ ShellRoot {
   Commons.Translations { id: stringsForTest; directory: Qt.resolvedUrl("i18n") }
   QtObject {
     id: backend
+    property var request
+    function send(data) { request = data }
     property var snapshot: ({dnd:"off", rows: Array.from({length: 100}, (_, i) => ({
       app: "App " + Math.floor(i / 3), source: "", key: "k" + i, active: false, unread: false,
       ts: 1700000000 - i, summary: "Test", body: "Body", urgency: 1
@@ -48,7 +50,7 @@ ShellRoot {
         const offset = item ? item.y - list.contentY : -999
         console.log("step", step, "offset", offset, "rows", list.count)
         if (step === 1) before = offset
-        else if (Math.abs(offset - before) > 1 || list.count !== [0, 34, 37, 38, 35][step] || item?.modelData.key !== "group:k51") {
+        else if (Math.abs(offset - before) > 1 || list.count !== [0, 34, 37, 38, 35][step] || item?.modelData.row.app !== "App 17") {
           console.log("SCROLL FAIL")
           Qt.quit()
           return
@@ -57,6 +59,21 @@ ShellRoot {
           const incoming = Object.assign({}, backend.snapshot.rows[0], {app: "New", key: "new"})
           backend.snapshot = {dnd: "off", rows: [incoming].concat(backend.snapshot.rows)}
         } else if (step === 4) {
+          const incoming = Object.assign({}, backend.snapshot.rows[0], {app: "App 17", key: "more", unread: true})
+          view.activate(index)
+          backend.snapshot = {dnd: "off", rows: [incoming].concat(backend.snapshot.rows)}
+          const group = view.lines[0]
+          if (!view.expanded.includes(group.key) || group.unread !== 1 || view.lines[1].key !== "more") {
+            console.log("GROUP FAIL")
+            Qt.quit()
+            return
+          }
+          view.send("read", group.items)
+          if (backend.request.keys.join(",") !== "more,k51,k52,k53") {
+            console.log("SELECTION FAIL")
+            Qt.quit()
+            return
+          }
           console.log("SCROLL PASS")
           Qt.quit()
           return

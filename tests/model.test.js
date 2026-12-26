@@ -29,3 +29,26 @@ test("message content is rendered only by plain text labels", () => {
   assert.doesNotMatch(source, /tooltipText:.*(?:row|modelData)/)
   assert.doesNotMatch(fs.readFileSync("Inbox.qml", "utf8"), /tooltipText:.*(?:row|summary|body)/)
 })
+
+test("interleaved senders share a stable stack with the newest unread preview", () => {
+  const messages = [
+    { ...mail, key: "recent", unread: false },
+    { ...mail, key: "other", app: "Other" },
+    { ...mail, key: "important" },
+    { ...mail, key: "older" },
+    { ...mail, key: "yesterday", ts: mail.ts - 86400 },
+    { ...mail, key: "site", source: "example.org" },
+  ]
+  const view = groups(messages, "all", "", [])
+  assert.equal(view.length, 4)
+  assert.equal(view[0].row.key, "important")
+  assert.equal(view[0].unread, 2)
+  assert.equal(view[0].items.length, 3)
+  const updated = groups([{ ...mail, key: "incoming" }, ...messages], "all", "", [view[0].key])
+  assert.equal(updated[0].key, view[0].key)
+  assert.equal(updated[0].unread, 3)
+  assert.equal(updated[1].key, "incoming")
+  assert.equal(updated[2].unread, 0)
+  assert.equal(groups(messages, "unread", "", [])[1].items.length, 2)
+  assert.equal(groups(messages, "all", "review", []).length, messages.length)
+})

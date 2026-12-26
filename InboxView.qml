@@ -84,8 +84,17 @@ Rectangle {
       item = list.itemAtIndex(anchor)
     }
     const offset = item ? item.y - list.contentY : 0
-    const target = item ? lines.findIndex(line => line.key === previous[anchor].key) : -1
-    const selected = lines.findIndex(line => line.key === selectedKey)
+    // A group can shrink to a single message after a read or hide action.
+    function locate(key) {
+      const exact = lines.findIndex(line => line.key === key)
+      if (exact >= 0) return exact
+      const old = previous.find(line => line.key === key)
+      if (!old) return -1
+      const keys = new Set(old.items.map(entry => entry.key))
+      return lines.findIndex(line => line.items.some(entry => keys.has(entry.key)))
+    }
+    const target = item ? locate(previous[anchor].key) : -1
+    const selected = locate(selectedKey)
     list.model = lines
     list.forceLayout()
     if (!lines.length) return
@@ -137,11 +146,12 @@ Rectangle {
   }
   component Actions: Flow {
     required property var items
+    readonly property var unreadItems: items.filter(item => item.unread)
     spacing: view.gap
     Action {
-      text: view.strings.t("read").arg(view.number(parent.items.length))
-      enabled: parent.items.some(item => item.unread)
-      onClicked: view.send("read", parent.items)
+      text: view.strings.t("read").arg(view.number(parent.unreadItems.length))
+      visible: parent.unreadItems.length > 0
+      onClicked: view.send("read", parent.unreadItems)
     }
     Action {
       text: view.strings.t("hide").arg(view.number(parent.items.length))
@@ -282,6 +292,7 @@ Rectangle {
         required property int index
         required property var modelData
         readonly property var row: modelData.row
+        readonly property bool unread: modelData.unread > 0
         readonly property bool group: modelData.items.length > 1
         readonly property bool showing: view.expanded.includes(modelData.key)
         readonly property var appWindow: showing && !group ? view.windowFor(row) : null
@@ -301,8 +312,20 @@ Rectangle {
           padding: view.gap
           height: content.implicitHeight + contentTopInset + contentBottomInset
           radius: Style.cornerRadius
-          color: Style.controlFill(focused, hot, view.ink, Commons.Color.accent)
+          color: line.unread && !focused && !hot
+            ? Style.selectedFillFor(view.ink, Commons.Color.accent)
+            : Style.controlFill(focused, hot, view.ink, Commons.Color.accent)
           borderSpec: Border.controlSpec(focused ? "focus" : hot ? "hover-cursor" : "normal", view.ink, Commons.Color.accent)
+          Rectangle {
+            visible: line.unread
+            anchors.left: parent.left
+            anchors.leftMargin: parent.borderLeft
+            anchors.verticalCenter: parent.verticalCenter
+            width: Style.space(3)
+            height: parent.height - 2 * view.gap
+            radius: Math.min(width / 2, Style.cornerRadius)
+            color: Commons.Color.accent
+          }
           MouseArea {
             id: mouse
             anchors.fill: parent
@@ -320,14 +343,24 @@ Rectangle {
               Label { text: view.glyph(line.row); font.pixelSize: Style.font.icon }
               Label {
                 Layout.fillWidth: true
-                text: (line.modelData.items.some(item => item.unread) ? "● " : "") + (line.row.source || line.row.app || view.strings.t("title"))
+                text: line.row.source || line.row.app || view.strings.t("title")
+                font.bold: line.unread || line.group
+              }
+              Label {
+                visible: line.unread
+                text: line.group ? view.strings.t("newCount").arg(view.number(line.modelData.unread)).arg(view.number(line.modelData.items.length)) : view.strings.t("new")
+                color: Commons.Color.accent
+                font.bold: true
                 font.pixelSize: Style.font.bodySmall
               }
               Label {
-                text: line.group ? view.count("items", line.modelData.items.length) + (line.showing ? " 󰅃" : " 󰅀") : line.row.urgency === 2 ? "! " + view.strings.t("critical") : ""
+                text: line.group
+                  ? (line.unread ? "" : view.count("items", line.modelData.items.length)) + (line.showing ? " 󰅃" : " 󰅀")
+                  : line.row.urgency === 2 ? "! " + view.strings.t("critical") : ""
                 font.bold: true
               }
               Label {
+                visible: !line.group || !line.showing
                 text: new Date(line.row.ts * 1000).toLocaleString(Qt.locale(Commons.I18n.formatLocale), "dd MMM HH:mm")
                 font.pixelSize: Style.font.bodySmall
                 opacity: 0.75
@@ -335,14 +368,15 @@ Rectangle {
             }
             Label {
               width: parent.width
-              font.bold: true
+              visible: !line.group || !line.showing
+              font.bold: line.unread || line.row.urgency === 2
               text: line.row.summary
               wrapMode: line.showing ? Text.Wrap : Text.NoWrap
             }
             Label {
               width: parent.width
-              visible: !!text
-              opacity: 0.85
+              visible: !!text && (!line.group || !line.showing)
+              opacity: line.unread ? 1 : 0.75
               text: line.row.body
               wrapMode: line.showing && !line.group ? Text.Wrap : Text.NoWrap
               maximumLineCount: line.showing && !line.group ? 4096 : 1
@@ -363,6 +397,12 @@ Rectangle {
     RowLayout {
       Layout.fillWidth: true
       Label { Layout.fillWidth: true; text: view.count("items", view.matches.length) }
+      Label {
+        readonly property int unreadCount: view.matches.filter(item => item.unread).length
+        visible: unreadCount > 0
+        text: view.strings.t("unreadCount").arg(view.number(unreadCount))
+        font.bold: true
+      }
       Action {
         visible: !!view.stateData?.undo
         text: view.strings.t("undo")

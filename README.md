@@ -14,7 +14,7 @@ Development release for Omarchy 4.6.3. Requires the built-in notification servic
 omarchy plugin add https://github.com/Dandiccf/omarchy-notification-inbox.git --enable
 ```
 
-Open the bell or run `omarchy-shell shell toggle io.github.dandiccf.notification-inbox`. Use Ctrl+F to search, arrows to navigate, Enter for details, Tab for actions and Escape to leave search or close the panel. Opening a group preserves unread status. Bulk actions affect every matching notification, including collapsed groups. Undo hiding within ten seconds. Hiding an active notification lets it appear again when it closes.
+Open the bell or run `omarchy-shell shell toggle io.github.dandiccf.notification-inbox`. Use Ctrl+F to search, arrows to navigate, Enter for details, Tab for actions and Escape to leave search or close the panel. Messages from the same app and source stack by local day within each section. Critical alerts stay separate. Each stack previews the newest unread message and shows how many are new. Opening a group preserves unread status. Bulk actions affect every matching notification, including collapsed groups. Undo hiding within ten seconds. Hiding an active notification lets it appear again when it closes.
 
 ## Storage
 

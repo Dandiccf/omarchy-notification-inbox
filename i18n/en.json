@@ -1,4 +1,5 @@
 {
+  "new":"New", "newCount":"%1 of %2 new", "unreadCount":"%1 unread",
   "title":"Notifications", "quiet":"Do not disturb", "on":"On", "off":"Off", "unknown":"?",
   "all":"All", "active":"Active", "history":"History", "unread":"Unread",
   "search":"Search notifications", "read":"Mark read (%1)", "hide":"Hide (%1)",

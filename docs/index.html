@@ -132,11 +132,16 @@
     .entry[data-critical="true"] .app-icon, .critical { color: var(--warning); }
     .item-main, .app, .subject, .excerpt { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .app { color: var(--sub); font-size: 11px; }
-    .subject { font-weight: 650; }
+    .entry[data-unread="true"] > .item {
+      background: color-mix(in srgb, var(--blue) 10%, transparent);
+      box-shadow: inset 3px 0 var(--blue);
+    }
+    .entry[data-unread="true"] > .item .subject,
+    .entry[data-unread="true"] > .item .app { font-weight: 700; color: var(--ink); }
     .excerpt, .metadata { color: var(--sub); font-size: 11px; }
     .metadata { text-align: end; }
     .item:not([aria-expanded="true"]) .excerpt { margin-top: 1px; }
-    .unread-symbol { color: var(--blue); margin-inline-end: 4px; font-size: 10px; }
+    .unread-symbol { color: var(--blue); margin-inline-start: 7px; font-size: 11px; font-weight: 650; }
     .details { border-top: 1px solid var(--line); padding: 7px 8px; }
     .details p { margin: 0 0 7px; overflow-wrap: anywhere; white-space: pre-wrap; }
     .details .entry { background: var(--panel); }
@@ -282,8 +287,9 @@
     }
 
     function row(items, grouped = false) {
-      const top = items[0];
-      const key = grouped ? 'group-' + top.id : top.id;
+      const unread = items.filter(item => item.unread);
+      const top = unread[0] || items[0];
+      const key = grouped ? 'group-' + top.section + '-' + top.app : top.id;
       const isExpanded = expanded.has(key);
       const entry = make('div', 'entry');
       entry.dataset.critical = Boolean(top.critical);
@@ -306,19 +312,19 @@
       icon.setAttribute('aria-hidden', 'true');
       const main = make('span', 'item-main');
       const app = make('span', 'app');
-      if (items.some(item => item.unread)) {
-        const dot = make('span', 'unread-symbol', '●');
-        dot.title = 'Ungelesen';
-        dot.setAttribute('aria-label', 'Ungelesen');
-        app.append(dot);
-      }
+      entry.dataset.unread = unread.length > 0;
       app.append(top.app);
-      main.append(app, make('span', 'subject', top.subject));
+      if (unread.length) {
+        const label = grouped ? unread.length + ' von ' + items.length + ' neu' : 'Neu';
+        app.append(make('span', 'unread-symbol', label));
+      }
+      main.append(app);
+      if (!grouped || !isExpanded) main.append(make('span', 'subject', top.subject));
       if (!isExpanded) main.append(make('span', 'excerpt', top.body));
       const meta = make('span', 'metadata');
       meta.append(make('span', '', top.time));
       if (grouped || top.critical) {
-        meta.append(document.createElement('br'), make('span', top.critical ? 'critical' : '', top.critical ? 'Kritisch' : items.length + ' Meldungen ' + (isExpanded ? '⌃' : '⌄')));
+        meta.append(document.createElement('br'), make('span', top.critical ? 'critical' : '', top.critical ? 'Kritisch' : (unread.length ? '' : items.length + ' Meldungen ') + (isExpanded ? '⌃' : '⌄')));
       }
       button.append(icon, main, meta);
       entry.append(button);
@@ -343,19 +349,17 @@
         const items = matches.filter(entry => entry.section === section);
         if (!items.length) continue;
         list.append(make('h2', 'group-title', title));
-        for (let index = 0; index < items.length;) {
-          const first = items[index++];
-          const group = [first];
-          while (!search.value.trim() && !first.critical && index < items.length &&
-                 !items[index].critical && items[index].app === first.app) {
-            group.push(items[index++]);
-          }
-          list.append(row(group, group.length > 1));
+        const groups = new Map();
+        for (const item of items) {
+          const key = search.value.trim() || item.critical ? item.id : item.app;
+          if (!groups.has(key)) groups.set(key, []);
+          groups.get(key).push(item);
         }
+        for (const group of groups.values()) list.append(row(group, group.length > 1));
       }
       if (!matches.length) list.append(make('p', 'empty', 'Keine passenden Meldungen.'));
       list.scrollTop = oldTop;
-      readAll.textContent = 'Als gelesen (' + matches.length + ')';
+      readAll.textContent = 'Als gelesen (' + matches.filter(item => item.unread).length + ')';
       hideAll.textContent = 'Ausblenden (' + matches.length + ')';
       readAll.disabled = !matches.some(item => item.unread);
       hideAll.disabled = !matches.length;
