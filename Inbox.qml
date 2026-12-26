@@ -87,7 +87,6 @@ BarWidget {
     content: Component {
       InboxView {
         service: root.service
-        notifications: root.bar?.shell?.serviceFor("omarchy.notifications") ?? null
         strings: popup.stringsRef
         onDismiss: root.close()
       }

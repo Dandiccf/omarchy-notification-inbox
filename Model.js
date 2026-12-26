@@ -1,3 +1,27 @@
+// Match only open windows. A process ID is meaningful only on a live
+// notification. Never run commands or follow links from the history file.
+function windowFor(row, windows) {
+  function recent(matches) {
+    return matches.reduce((best, w) => !best || (w.focusHistoryID ?? Infinity) < (best.focusHistoryID ?? Infinity) ? w : best, null)
+  }
+  if (row.active && row.senderPid > 0) {
+    const sender = recent(windows.filter(w => w.pid === row.senderPid))
+    if (sender) return sender
+  }
+  const name = (row.source || row.app).trim().toLowerCase()
+  if (!name) return null
+  const cls = w => (w.class || "").toLowerCase()
+  const exact = recent(windows.filter(w => cls(w) === name))
+  if (exact || name.length < 4) return exact
+  const matches = windows.filter(w => {
+    const id = cls(w)
+    return id.startsWith(name + "-") || id.endsWith("." + name)
+      || id.startsWith("chrome-" + name + "__")
+  })
+  // Different applications may share a prefix. Never guess between them.
+  return new Set(matches.map(cls)).size === 1 ? recent(matches) : null
+}
+
 // A stack's age is the age of its latest arrival.
 function relativeAge(timestamp, now) {
   const minutes = Math.floor((now - timestamp) / 60)

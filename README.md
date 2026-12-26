@@ -24,13 +24,13 @@ Open the bell or run `omarchy-shell shell toggle io.github.dandiccf.notification
 | Ctrl+C | Copy the selected expanded screenshot as PNG |
 | Ctrl+, | Settings, with focus on the height switch |
 | Up / Down | Previous / next message |
-| Enter | Run the default action, toggle a stack or preview a screenshot |
+| Enter | Focus the matching app, toggle a stack or preview a screenshot |
 | Right / Left | Show or hide details, enter a stack or return to its header |
 | Tab / Shift+Tab | Move between controls and actions |
 | Space or Enter | Activate a focused control |
 | Escape | Leave settings, exit search or close the inbox |
 
-Click or press Enter to use an active notification’s native action or focus the matching window. If no target is available, the message expands. Use the chevron or Right to read details without switching apps.
+Click or press Enter to focus the matching open window. Omarchy 4.6 does not expose per-message sender actions to third-party plugins. If no target is available, the message expands. Use the chevron or Right to read details without switching apps.
 
 Time shows the newest arrivals first and stacks only consecutive messages from the same app and source on the same day. For the first six hours, Time shows the age of the latest arrival in each stack. Older messages show clock times. Apps groups them across intervening senders within Active and History. Searches show individual matches by time. Critical alerts stay separate. Each stack previews the newest unread message and shows how many are new. Opening a group preserves unread status. Bulk actions affect every matching notification, including collapsed groups. Undo hiding within ten seconds. Hiding an active notification lets it appear again when it closes.
 

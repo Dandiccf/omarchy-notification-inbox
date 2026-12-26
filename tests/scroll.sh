@@ -14,13 +14,8 @@ ShellRoot {
   QtObject {
     id: backend
     property var request
-    property int dismissed: 0
-    property string invoked: ""
-    function clickable(key) { return key === "more" }
-    function activate(key, instant) { invoked = key }
-    function windowForSource(source) { return source === "App 17" ? {address:"0x17"} : null }
-    function focusWindow(win) { invoked = win.address }
     function send(data) { request = data }
+    property int dismissed: 0
     property var snapshot: ({dnd:"off", rows: Array.from({length: 100}, (_, i) => ({
       app: "App " + Math.floor(i / 3), source: "", key: "k" + i, active: false, unread: false,
       ts: 1700000000 - i, summary: "Test", body: "Body", urgency: 1
@@ -36,7 +31,6 @@ ShellRoot {
       height: 588
       strings: stringsForTest
       service: backend
-      notifications: backend
       onDismiss: backend.dismissed++
     }
   }
@@ -113,17 +107,9 @@ ShellRoot {
           }
           view.navigateStack(Qt.Key_Right)
           if (backend.dismissed || !view.expanded.includes("more")) throw Error("Details changed window")
+          view.navigateStack(Qt.Key_Left)
           view.activate(0)
-          if (backend.invoked !== "0x17" || backend.dismissed !== 1) throw Error("History focus")
-          for (const app of ["omasnap", "UnknownTestApp", "App 17"]) {
-            view.resetView()
-            backend.snapshot = {rows:[Object.assign({}, incoming, {app, active:app !== "UnknownTestApp"})]}
-            view.activate(0)
-            if (app === "App 17") {
-              if (backend.invoked !== "more" || backend.dismissed !== 2 || backend.request.action !== "read")
-                throw Error("Native activation")
-            } else if (backend.dismissed !== 1 || !view.expanded.includes("more")) throw Error("Detail fallback")
-          }
+          if (backend.dismissed || !view.expanded.includes("more")) throw Error("Detail fallback")
           console.log("SCROLL PASS")
           Qt.quit()
           return

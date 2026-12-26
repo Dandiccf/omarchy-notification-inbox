@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
-import Quickshell.Wayland
+import Quickshell.Hyprland
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
@@ -9,7 +9,6 @@ import "Model.js" as Model
 Rectangle {
   id: view
   required property var service
-  property var notifications: null
   required property var strings
   signal dismiss()
   readonly property var stateData: service?.snapshot
@@ -109,17 +108,14 @@ Rectangle {
     const line = lines[index]
     if (!line) return
     const row = line.row
-    // Only the running daemon may invoke a sender action. Never replay
-    // commands, links or stale process IDs from the history file.
     if (line.items.length === 1 && !row.screenshot && row.app.toLowerCase() !== "omasnap") {
-      const live = row.active && typeof notifications?.activate === "function" && notifications.clickable?.(row.key)
-      const target = live ? null : windowFor(row)
-      if (live || target) {
+      const windows = Hyprland.toplevels.values.map(w => w.lastIpcObject).filter(w => w && /^0x[0-9a-f]+$/i.test(w.address))
+      const target = Model.windowFor(row, windows)
+      if (target) {
         if (row.unread) send("read", line.items)
-        const daemon = notifications
+        const address = target.address
         dismiss()
-        if (live) daemon.activate(row.key, true)
-        else target()
+        Hyprland.dispatch('hl.dsp.focus({window = hl.get_window("address:' + address + '")})')
         return
       }
     }
@@ -148,20 +144,6 @@ Rectangle {
     if (/file|download/.test(app)) return "󰉋"
     if (/slack|signal|telegram/.test(app)) return "󰍡"
     return "󰂚"
-  }
-  function windowFor(row) {
-    const source = row.source || row.app
-    if (!source) return null
-    const daemon = notifications
-    const win = daemon?.windowForSource?.(source)
-    if (win?.address && daemon.focusWindow) return () => daemon.focusWindow(win)
-    const name = source.toLowerCase()
-    const windows = ToplevelManager.toplevels.values
-    const exact = windows.filter(w => w.appId?.toLowerCase() === name)
-    // Some applications report a shorter name than their window class.
-    const candidates = exact.length || name.length < 4 ? exact
-      : windows.filter(w => w.appId?.toLowerCase().startsWith(name + "-"))
-    return candidates.length === 1 ? () => candidates[0].activate() : null
   }
   onLinesChanged: if (list && list.model) syncList()
   Component.onCompleted: syncList()

@@ -110,6 +110,8 @@ class Store:
                 for entry in raw[:100]:
                     item = clean(entry, history)
                     if item and item["ts"] <= time.time() + 300:
+                        if not history and type(entry.get("senderPid")) is int and entry["senderPid"] > 0:
+                            item["senderPid"] = entry["senderPid"]
                         preview = screenshot(entry)
                         if preview:
                             item["screenshot"] = preview

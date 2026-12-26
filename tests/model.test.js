@@ -2,7 +2,7 @@ const test = require("node:test")
 const assert = require("node:assert/strict")
 const fs = require("node:fs")
 const vm = require("node:vm")
-const { groups, relativeAge } = vm.runInNewContext(fs.readFileSync("Model.js", "utf8") + "\n;({groups, relativeAge})")
+const { groups, relativeAge, windowFor } = vm.runInNewContext(fs.readFileSync("Model.js", "utf8") + "\n;({groups, relativeAge, windowFor})")
 
 test("timeline age switches at one minute, one hour and six hours", () => {
   for (const [seconds, key, value] of [
@@ -91,4 +91,16 @@ test("time merges active and history, stacking only consecutive visible messages
   assert.equal(updated[5].items.length, 2)
   assert.equal(groups(events, "all", "review", [], "apps")[0].key, "first")
   assert.equal(groups(events, "all", "", [], "apps")[1].items.length, 4)
+})
+
+test("activation matches active senders and named windows without guessing between applications", () => {
+  const editor = {class:"orca-ide", pid:42, focusHistoryID:1}
+  const mail = {class:"org.example.Mail", pid:43}
+  const row = {app:"Orca", senderPid:43}
+  assert.equal(windowFor({...row, active:true}, [editor, mail]), mail)
+  assert.equal(windowFor(row, [editor, mail]), editor)
+  assert.equal(windowFor(row, [editor, {class:"orca-other"}]), null)
+  assert.equal(windowFor({app:"Mail"}, [editor, mail]), mail)
+  assert.equal(windowFor({app:"Orca", source:"Unknown"}, [editor]), null)
+  assert.equal(windowFor(row, [{...editor, focusHistoryID:4}, editor]), editor)
 })
