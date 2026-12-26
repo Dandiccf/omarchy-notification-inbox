@@ -8,7 +8,7 @@ Notification Inbox ist ein natives Shell-Plugin, mit dem sich verpasste Desktop-
 
 **Primäres Testziel ist die jeweils neueste stabile Omarchy-Version der 4.6-Reihe.** Aktuell ist das Upstream-Release `v4.6.3`. Lokal installiert ist das Paket `4.6.3-1`. Das geplante Minimum bleibt `4.6.0` und wird erst nach Laufzeittests angegeben. Erscheint vor der Freigabe ein neuer 4.6-Patch, wird der Veröffentlichungskandidat auch auf diesem Stand getestet. [Omarchy v4.6.3](https://github.com/omacom/omarchy/releases/tag/v4.6.3)
 
-Geplante Plugin-ID ist `io.github.dandiccf.notification-inbox`. [Interaktives Mockup](design/mockup.html)
+Geplante Plugin-ID ist `io.github.dandiccf.notification-inbox`. [Interaktives Mockup](https://dandiccf.github.io/omarchy-notification-inbox/)
 
 ## Was das heutige Plugin bereits löst
 
