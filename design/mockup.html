@@ -1,0 +1,432 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Notification Inbox · Omarchy-Mockup</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; color: var(--foreground, #d9deef); font: 13px/1.35 var(--font-sans, system-ui, sans-serif); }
+    button, input { font: inherit; }
+    button { cursor: pointer; }
+    button:disabled { cursor: default; opacity: .46; }
+    button:focus-visible, input:focus-visible, .list:focus-visible { outline: 2px solid var(--blue, #7aa2f7); outline-offset: -2px; }
+    .controls { display: flex; justify-content: flex-end; gap: 5px; margin-bottom: 8px; }
+    .controls button { color: inherit; background: transparent; border: 1px solid var(--border, #535a6b); padding: 4px 11px; border-radius: 5px; }
+    .controls button[aria-pressed="true"] { background: var(--secondary, #313646); }
+    .desktop {
+      --desktop: #11121a;
+      --bar: #161720;
+      --panel: #1a1b26;
+      --surface: #222431;
+      --hover: #293047;
+      --line: #35394e;
+      --ink: #e0e5f6;
+      --sub: #a0aac7;
+      --blue: #a2bafa;
+      --warning: #f0bf88;
+      color: var(--ink);
+      background: radial-gradient(ellipse at 2% 95%, #242b42, transparent 63%), var(--desktop);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      min-height: 580px;
+      overflow: hidden;
+      font-family: system-ui, sans-serif;
+    }
+    .desktop[data-theme="light"] {
+      --desktop: #dce0e8;
+      --bar: #e6e9ef;
+      --panel: #eff1f5;
+      --surface: #e6e9ef;
+      --hover: #dce5f8;
+      --line: #bac0cf;
+      --ink: #30364a;
+      --sub: #535c73;
+      --blue: #2857a5;
+      --warning: #8c4c0c;
+      background: radial-gradient(ellipse at 2% 95%, #b8c5e1, transparent 63%), var(--desktop);
+    }
+    .bar {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      min-height: 34px;
+      padding: 0 10px;
+      color: var(--ink);
+      background: var(--bar);
+      border-bottom: 1px solid var(--line);
+      font: 600 12px/1.2 ui-monospace, monospace;
+    }
+    .bar-end, .workspace { display: flex; align-items: center; gap: 9px; }
+    .bar-end { justify-content: flex-end; }
+    .work-current { background: var(--line); padding: 3px 6px; border-radius: 3px; }
+    .work-idle { color: var(--sub); }
+    .bar button { position: relative; background: transparent; color: inherit; border: 0; padding: 0 5px; height: 32px; }
+    .bar button[aria-expanded="true"]::after { content: ""; position: absolute; width: 13px; height: 2px; left: 50%; bottom: 1px; transform: translateX(-50%); background: var(--blue); border-radius: 2px; }
+    .bell { position: relative; display: block; width: 11px; height: 11px; margin: 0 3px; border: 1.5px solid currentColor; border-radius: 6px 6px 2px 2px; }
+    .bell::after { content: ""; position: absolute; width: 3px; height: 2px; border-radius: 0 0 3px 3px; background: currentColor; bottom: -4px; left: 2.5px; }
+    .bar button[data-dnd="true"] .bell::before { content: ""; position: absolute; left: -4px; top: 4px; width: 16px; height: 1.5px; transform: rotate(-45deg); background: currentColor; box-shadow: 0 1px var(--bar); }
+    .unread-dot { position: absolute; width: 5px; height: 5px; right: 3px; top: 5px; border-radius: 50%; background: var(--blue); box-shadow: 0 0 0 1px var(--bar); }
+    .panel {
+      margin: 8px 8px 8px auto;
+      width: min(458px, calc(100% - 16px));
+      min-height: 520px;
+      display: flex;
+      flex-direction: column;
+      padding: 14px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--panel);
+      box-shadow: 0 8px 22px #0003;
+    }
+    .panel[hidden], [hidden] { display: none; }
+    .panel-head, .tools, .filters, .actions, .status, .row-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .panel-head, .tools, .status { justify-content: space-between; }
+    .panel-head { margin-bottom: 12px; }
+    h1 { font-size: 17px; line-height: 1.25; margin: 0; letter-spacing: -.025em; }
+    .control {
+      padding: 5px 8px;
+      min-height: 29px;
+      color: var(--ink);
+      background: transparent;
+      border: 1px solid var(--line);
+      border-radius: 5px;
+      white-space: normal;
+    }
+    .control:hover:not(:disabled), .item:hover { background: var(--hover); }
+    .control[aria-pressed="true"] { color: var(--blue); background: var(--hover); border-color: var(--blue); }
+    .switch { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+    .switch-track { display: inline-flex; align-items: center; width: 23px; height: 13px; padding: 2px; border: 1px solid var(--sub); border-radius: 9px; }
+    .switch-track::before { content: ""; background: currentColor; width: 7px; height: 7px; border-radius: 50%; }
+    .switch[aria-pressed="true"] .switch-track { justify-content: flex-end; border-color: currentColor; }
+    .search { position: relative; display: flex; align-items: center; color: var(--sub); }
+    .search::before { content: ""; position: absolute; left: 11px; top: 10px; width: 9px; height: 9px; border: 1.5px solid currentColor; border-radius: 50%; pointer-events: none; }
+    .search::after { content: ""; position: absolute; left: 21px; top: 20px; width: 6px; height: 1.5px; background: currentColor; transform: rotate(45deg); pointer-events: none; }
+    .search input { width: 100%; min-height: 34px; padding: 6px 10px 6px 32px; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 5px; }
+    .search input::placeholder { color: var(--sub); opacity: 1; }
+    .tools { margin: 9px 0 1px; flex-wrap: wrap; }
+    .tools button, .row-actions button { font-size: 11px; }
+    .list { margin-top: 6px; min-height: 328px; max-height: 328px; overflow: auto; scrollbar-color: var(--line) transparent; border-radius: 4px; }
+    .group-title { display: flex; align-items: center; gap: 7px; margin: 9px 0 5px; color: var(--sub); font-size: 11px; font-weight: 650; }
+    .group-title::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+    .entry { margin: 0 0 5px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); overflow: hidden; }
+    .item {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 27px minmax(0, 1fr) auto;
+      align-items: start;
+      gap: 8px;
+      text-align: start;
+      padding: 7px 8px;
+      color: var(--ink);
+      background: transparent;
+      border: 0;
+      border-radius: 4px;
+    }
+    .item:focus-visible { background: var(--hover); }
+    .app-icon { display: grid; align-items: center; justify-items: center; width: 25px; height: 25px; color: var(--blue); border: 1px solid var(--line); border-radius: 5px; font-size: 15px; }
+    .entry[data-critical="true"] .app-icon, .critical { color: var(--warning); }
+    .item-main, .app, .subject, .excerpt { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .app { color: var(--sub); font-size: 11px; }
+    .subject { font-weight: 650; }
+    .excerpt, .metadata { color: var(--sub); font-size: 11px; }
+    .metadata { text-align: end; }
+    .item:not([aria-expanded="true"]) .excerpt { margin-top: 1px; }
+    .unread-symbol { color: var(--blue); margin-inline-end: 4px; font-size: 10px; }
+    .details { border-top: 1px solid var(--line); padding: 7px 8px; }
+    .details p { margin: 0 0 7px; overflow-wrap: anywhere; white-space: pre-wrap; }
+    .details .entry { background: var(--panel); }
+    .row-actions { justify-content: flex-end; flex-wrap: wrap; }
+    .status { min-height: 34px; margin-top: 6px; padding-top: 5px; border-top: 1px solid var(--line); color: var(--sub); font-size: 11px; }
+    .empty { color: var(--sub); padding: 10px 1px; }
+    @media (max-width: 410px) {
+      .desktop { min-height: 609px; }
+      .bar { padding: 0 7px; }
+      .work-idle, .bar-network { display: none; }
+      .panel { padding: 10px; }
+      .panel-head { flex-wrap: wrap; margin-bottom: 8px; }
+      .tools .actions { margin-top: 1px; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="controls" role="group" aria-label="Theme der Vorschau">
+      <button type="button" data-theme-button="dark" aria-pressed="true">Dunkel</button>
+      <button type="button" data-theme-button="light" aria-pressed="false">Hell</button>
+    </div>
+    <section class="desktop" data-theme="dark" aria-label="Interaktive Omarchy-Vorschau mit Beispieldaten">
+      <div class="bar" aria-label="Omarchy-Leiste">
+        <div class="workspace" aria-hidden="true"><span>≡</span><span class="work-current">1</span><span class="work-idle">2</span><span class="work-idle">3</span></div>
+        <span aria-hidden="true">Sa 11:42</span>
+        <div class="bar-end">
+          <span class="bar-network" aria-hidden="true">◈</span>
+          <button type="button" id="bell" aria-label="Benachrichtigungen" aria-controls="panel" aria-expanded="true" data-dnd="false">
+            <span class="bell" aria-hidden="true"></span><span id="unread-dot" class="unread-dot" aria-hidden="true"></span>
+          </button>
+          <span aria-hidden="true">⏻</span>
+        </div>
+      </div>
+      <section class="panel" id="panel" aria-labelledby="heading">
+        <header class="panel-head">
+          <h1 id="heading">Benachrichtigungen</h1>
+          <button type="button" class="control switch" id="dnd" aria-pressed="false">
+            <span>Nicht stören</span><span class="switch-track" aria-hidden="true"></span><span id="dnd-state">Aus</span>
+          </button>
+        </header>
+        <label class="search">
+          <input type="search" id="search" aria-label="Meldungen durchsuchen" placeholder="Meldungen durchsuchen" maxlength="160">
+        </label>
+        <div class="tools">
+          <div class="filters" role="group" aria-label="Meldungen filtern">
+            <button type="button" class="control" data-filter="all" aria-pressed="true">Alle</button>
+            <button type="button" class="control" data-filter="unread" aria-pressed="false">Ungelesen</button>
+            <button type="button" class="control" data-filter="active" aria-pressed="false">Aktiv</button>
+          </div>
+          <div class="actions" role="group" aria-label="Aktionen für alle Treffer">
+            <button type="button" class="control" id="read-all">Treffer lesen</button>
+            <button type="button" class="control" id="hide-all">Treffer ausblenden</button>
+          </div>
+        </div>
+        <div class="list" id="list" role="region" aria-label="Meldungsliste" tabindex="0"></div>
+        <footer class="status">
+          <span id="feedback" aria-live="polite"></span>
+          <button type="button" class="control" id="undo" hidden>Rückgängig</button>
+        </footer>
+      </section>
+    </section>
+  </main>
+  <script>
+    const examples = [
+      { id: 'disk', section: 'active', app: 'System', icon: '!', subject: 'Wenig Speicherplatz', body: 'Auf dem Systemlaufwerk sind noch 780 MB frei.', time: '11:40', unread: true, critical: true },
+      { id: 'download', section: 'active', app: 'Dateien', icon: '↓', subject: 'Download abgeschlossen', body: 'Das Paket wurde im Download-Ordner gespeichert.', time: '11:36', unread: true },
+      { id: 'mail-one', section: 'history', app: 'Mail', icon: '✉', subject: 'Entwurf für die nächste Woche', body: 'Mara hat die neue Fassung zur Durchsicht geschickt.', time: '11:21', unread: true },
+      { id: 'mail-two', section: 'history', app: 'Mail', icon: '✉', subject: 'Termin bestätigt', body: 'Der Besprechungsraum ist für Montag reserviert.', time: '11:03', unread: false },
+      { id: 'mail-three', section: 'history', app: 'Mail', icon: '✉', subject: 'Protokoll vom Freitag', body: 'Die Aufgaben aus dem letzten Treffen sind im Protokoll erfasst.', time: '10:44', unread: true },
+      { id: 'calendar', section: 'history', app: 'Kalender', icon: '▦', subject: 'Wochenplanung', body: 'Dein Montagstermin beginnt um 9:30 Uhr.', time: '10:12', unread: false }
+    ];
+
+    const desktop = document.querySelector('.desktop');
+    const panel = document.getElementById('panel');
+    const list = document.getElementById('list');
+    const bell = document.getElementById('bell');
+    const search = document.getElementById('search');
+    const readAll = document.getElementById('read-all');
+    const hideAll = document.getElementById('hide-all');
+    const feedback = document.getElementById('feedback');
+    const dnd = document.getElementById('dnd');
+    const undo = document.getElementById('undo');
+    const expanded = new Set();
+    const hiddenIds = new Set();
+    const buttons = new Map();
+    let filter = 'all';
+    let lastHidden = [];
+    let undoTimer;
+    let selected = '';
+
+    function make(tag, className = '', label = '') {
+      const element = document.createElement(tag);
+      element.className = className;
+      element.textContent = label;
+      return element;
+    }
+
+    function getMatches() {
+      const query = search.value.trim().toLocaleLowerCase('de');
+      return examples.filter(entry =>
+        !hiddenIds.has(entry.id) &&
+        (filter !== 'unread' || entry.unread) &&
+        (filter !== 'active' || entry.section === 'active') &&
+        [entry.app, entry.subject, entry.body].some(value => value.toLocaleLowerCase('de').includes(query))
+      );
+    }
+
+    function setPanel(open) {
+      panel.hidden = !open;
+      bell.setAttribute('aria-expanded', open);
+      if (open) (buttons.get(selected) || list).focus({ preventScroll: true });
+    }
+
+    function markRead(items, nextSelection = selected) {
+      items.forEach(item => { item.unread = false; });
+      render(nextSelection);
+    }
+
+    function hide(items) {
+      lastHidden = items.map(item => item.id);
+      lastHidden.forEach(id => hiddenIds.add(id));
+      clearTimeout(undoTimer);
+      undoTimer = setTimeout(() => {
+        lastHidden = [];
+        const returnFocus = document.activeElement === undo;
+        render();
+        if (returnFocus) hideAll.disabled ? list.focus() : hideAll.focus();
+      }, 12000);
+      render();
+    }
+
+    function makeActions(items) {
+      const actions = make('div', 'row-actions');
+      const count = items.length > 1 ? ' (' + items.length + ')' : '';
+      const read = make('button', 'control', 'Als gelesen markieren' + count);
+      read.disabled = !items.some(item => item.unread);
+      read.addEventListener('click', () => markRead(items));
+      const dismiss = make('button', 'control', 'Ausblenden' + count);
+      dismiss.addEventListener('click', () => hide(items));
+      actions.append(read, dismiss);
+      return actions;
+    }
+
+    function row(items, grouped = false) {
+      const top = items[0];
+      const key = grouped ? 'group-' + top.id : top.id;
+      const isExpanded = expanded.has(key);
+      const entry = make('div', 'entry');
+      entry.dataset.critical = Boolean(top.critical);
+
+      const button = make('button', 'item');
+      button.type = 'button';
+      button.setAttribute('aria-expanded', isExpanded);
+      button.id = 'row-' + key;
+      button.dataset.key = key;
+      button.addEventListener('focus', () => { selected = key; });
+      button.addEventListener('click', () => {
+        if (isExpanded) expanded.delete(key);
+        else expanded.add(key);
+        if (!grouped && !isExpanded) top.unread = false;
+        render(key);
+      });
+      buttons.set(key, button);
+
+      const icon = make('span', 'app-icon', top.icon);
+      icon.setAttribute('aria-hidden', 'true');
+      const main = make('span', 'item-main');
+      const app = make('span', 'app');
+      if (items.some(item => item.unread)) {
+        const dot = make('span', 'unread-symbol', '●');
+        dot.title = 'Ungelesen';
+        dot.setAttribute('aria-label', 'Ungelesen');
+        app.append(dot);
+      }
+      app.append(top.app);
+      main.append(app, make('span', 'subject', top.subject));
+      if (!isExpanded) main.append(make('span', 'excerpt', top.body));
+      const meta = make('span', 'metadata');
+      meta.append(make('span', '', top.time));
+      if (grouped || top.critical) {
+        meta.append(document.createElement('br'), make('span', top.critical ? 'critical' : '', top.critical ? 'Kritisch' : items.length + ' Meldungen ' + (isExpanded ? '⌃' : '⌄')));
+      }
+      button.append(icon, main, meta);
+      entry.append(button);
+
+      if (isExpanded) {
+        const details = make('div', 'details');
+        if (grouped) items.forEach(item => details.append(row([item])));
+        else details.append(make('p', '', top.body));
+        details.append(makeActions(items));
+        entry.append(details);
+      }
+      return entry;
+    }
+
+    function render(focusKey) {
+      const listHadFocus = list.contains(document.activeElement);
+      const oldTop = list.scrollTop;
+      buttons.clear();
+      list.replaceChildren();
+      const matches = getMatches();
+      for (const [section, title] of [['active', 'Aktiv'], ['history', 'Verlauf']]) {
+        const items = matches.filter(entry => entry.section === section);
+        if (!items.length) continue;
+        list.append(make('h2', 'group-title', title));
+        for (let index = 0; index < items.length;) {
+          const first = items[index++];
+          const group = [first];
+          while (!search.value.trim() && !first.critical && index < items.length &&
+                 !items[index].critical && items[index].app === first.app) {
+            group.push(items[index++]);
+          }
+          list.append(row(group, group.length > 1));
+        }
+      }
+      if (!matches.length) list.append(make('p', 'empty', 'Keine passenden Meldungen.'));
+      list.scrollTop = oldTop;
+      readAll.textContent = 'Als gelesen (' + matches.length + ')';
+      hideAll.textContent = 'Ausblenden (' + matches.length + ')';
+      readAll.disabled = !matches.some(item => item.unread);
+      hideAll.disabled = !matches.length;
+      const unread = examples.filter(entry => entry.unread && !hiddenIds.has(entry.id)).length;
+      document.getElementById('unread-dot').hidden = !unread;
+      bell.setAttribute('aria-label', 'Benachrichtigungen · ' + unread + ' ungelesen' + (bell.dataset.dnd === 'true' ? ' · Nicht stören ein' : ''));
+      feedback.textContent = lastHidden.length ? lastHidden.length + ' ausgeblendet' :
+        (matches.length === 1 ? '1 Meldung' : matches.length + ' Meldungen') + (unread ? ' · ' + unread + ' ungelesen' : '');
+      undo.hidden = !lastHidden.length;
+      if (focusKey || listHadFocus) (buttons.get(focusKey || selected) || buttons.values().next().value || list).focus();
+    }
+
+    document.querySelectorAll('[data-theme-button]').forEach(button => {
+      button.addEventListener('click', () => {
+        desktop.dataset.theme = button.dataset.themeButton;
+        document.querySelectorAll('[data-theme-button]').forEach(choice => choice.setAttribute('aria-pressed', choice === button));
+      });
+    });
+    document.querySelectorAll('[data-filter]').forEach(button => {
+      button.addEventListener('click', () => {
+        filter = button.dataset.filter;
+        document.querySelectorAll('[data-filter]').forEach(choice => choice.setAttribute('aria-pressed', choice === button));
+        render();
+      });
+    });
+    bell.addEventListener('click', () => setPanel(panel.hidden));
+    desktop.addEventListener('click', event => {
+      if (event.target === desktop && !panel.hidden) setPanel(false);
+    });
+    dnd.addEventListener('click', () => {
+      const enabled = dnd.getAttribute('aria-pressed') !== 'true';
+      dnd.setAttribute('aria-pressed', enabled);
+      bell.dataset.dnd = enabled;
+      document.getElementById('dnd-state').textContent = enabled ? 'Ein' : 'Aus';
+      render();
+    });
+    search.addEventListener('input', () => render());
+    readAll.addEventListener('click', () => markRead(getMatches()));
+    hideAll.addEventListener('click', () => hide(getMatches()));
+    undo.addEventListener('click', () => {
+      lastHidden.forEach(id => hiddenIds.delete(id));
+      lastHidden = [];
+      clearTimeout(undoTimer);
+      render();
+      hideAll.disabled ? list.focus() : hideAll.focus();
+    });
+    desktop.addEventListener('keydown', event => {
+      if (panel.hidden) return;
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        if (search === document.activeElement || search.value) {
+          search.value = '';
+          render();
+          (buttons.get(selected) || list).focus();
+        } else {
+          setPanel(false);
+          bell.focus();
+        }
+      } else if (event.key.toLowerCase() === 'f' && (event.ctrlKey || event.metaKey)) {
+        event.preventDefault();
+        search.focus();
+      } else if (list.contains(event.target) && ['ArrowDown', 'ArrowUp'].includes(event.key)) {
+        event.preventDefault();
+        const rows = [...buttons.values()];
+        const from = rows.indexOf(document.activeElement);
+        const delta = event.key === 'ArrowDown' ? 1 : -1;
+        const next = from < 0 && delta < 0 ? rows.length - 1 : Math.max(0, Math.min(from + delta, rows.length - 1));
+        rows[next]?.focus();
+      }
+    });
+    render();
+  </script>
+</body>
+</html>
