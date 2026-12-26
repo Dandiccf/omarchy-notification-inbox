@@ -25,12 +25,15 @@ Open the bell or run `omarchy-shell shell toggle io.github.dandiccf.notification
 | Ctrl+, | Settings, with focus on the height switch |
 | Home / End | First / last message |
 | Page Up / Page Down | Scroll through long messages |
+| H / J / K / L | Left / down / up / right while navigating the list |
 | Up / Down | Previous / next message |
 | Enter | Focus the matching app, toggle a stack or preview a screenshot |
 | Right / Left | Show or hide details, enter a stack or return to its header |
 | Tab / Shift+Tab | Move between controls and actions |
 | Space or Enter | Activate a focused control |
 | Escape | Leave settings, exit search or close the inbox |
+
+The bell uses the tray foreground on opaque bars and the adaptive foreground on transparent bars. It fills for unread messages and uses the theme’s urgent color for unread critical alerts.
 
 The ↗ indicator identifies a matching window. Click or press Enter to focus the matching open window. Omarchy 4.6 does not expose per-message sender actions to third-party plugins. If no target is available, the message expands. Use the chevron or Right to read details without switching apps.
 

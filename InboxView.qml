@@ -95,6 +95,7 @@ Rectangle {
   }
   function resetView() {
     arrivals = 0
+    pointerCursor = false
     now = Date.now() / 1000
     searching = false
     search.clear()
@@ -107,7 +108,18 @@ Rectangle {
     revealScreenshot = ""
     list.positionViewAtBeginning()
   }
+  property bool pointerCursor: false
+  property point lastPointer: Qt.point(-1, -1)
+  function hoverRow(index, position) {
+    if (lastPointer.x === position.x && lastPointer.y === position.y) return
+    lastPointer = position
+    if (list.moving || index < 0 || !lines[index]) return
+    pointerCursor = true
+    list.currentIndex = index
+    selectedKey = lines[index].key
+  }
   function choose(index) {
+    pointerCursor = false
     if (!lines.length) return
     list.currentIndex = Math.max(0, Math.min(index, lines.length - 1))
     selectedKey = lines[list.currentIndex].key
@@ -242,14 +254,25 @@ Rectangle {
       choose(index)
     }
   }
+  function escapePanel() {
+    if (confirm) { confirm = ""; heightSwitch.forceActiveFocus() }
+    else if (settingsOpen) toggleSettings()
+    else if (searching) toggleSearch()
+    else dismiss()
+  }
+  function moveCursor(dx, dy) {
+    list.forceActiveFocus()
+    if (dy) choose(list.currentIndex + dy)
+    else navigateStack(dx > 0 ? Qt.Key_Right : Qt.Key_Left)
+  }
+  // Delegate standard panel navigation. Keep editor keys and native controls
+  // local, then handle inbox-specific shortcuts and paging here.
+  Keys.forwardTo: [navigation]
   Keys.onPressed: event => {
     const key = Util.readingKey(event)
     const ctrl = event.modifiers & Qt.ControlModifier
     if (event.key === Qt.Key_Escape) {
-      if (confirm) { confirm = ""; heightSwitch.forceActiveFocus() }
-      else if (settingsOpen) toggleSettings()
-      else if (searching) toggleSearch()
-      else dismiss()
+      escapePanel()
     } else if (ctrl && key === Qt.Key_C && list.activeFocus && lines[list.currentIndex]?.row.screenshot
                && lines[list.currentIndex].items.length === 1 && expanded.includes(lines[list.currentIndex].key)) {
       service.send({action: "copyScreenshot", key: lines[list.currentIndex].key})
@@ -278,13 +301,10 @@ Rectangle {
     } else if (ctrl && key === Qt.Key_F) {
       if (!searching) toggleSearch()
       else search.forceActiveFocus()
-    } else if (!search.activeFocus && (key === Qt.Key_Left || key === Qt.Key_Right)) {
+    } else if (search.activeFocus && (key === Qt.Key_Down || key === Qt.Key_Up)) {
       list.forceActiveFocus()
-      navigateStack(key)
-    } else if (event.key === Qt.Key_Down || event.key === Qt.Key_Up) {
-      list.forceActiveFocus()
-      choose(list.currentIndex + (event.key === Qt.Key_Down ? 1 : -1))
-    } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+      choose(key === Qt.Key_Down ? 0 : lines.length - 1)
+    } else if (search.activeFocus && (key === Qt.Key_Return || key === Qt.Key_Enter)) {
       activate(list.currentIndex)
     } else return
     event.accepted = true
@@ -416,9 +436,15 @@ Rectangle {
       visible: view.settingsOpen
       Layout.fillWidth: true
       spacing: view.gap
-      RowLayout {
-        Tool { text: "← " + view.strings.t("back"); onClicked: view.toggleSettings() }
-        Label { text: view.strings.t("settings"); font.bold: true }
+      PanelHero {
+        Layout.fillWidth: true
+        foreground: view.ink
+        title: view.strings.t("settings")
+        iconComponent: Tool {
+          iconText: Commons.I18n.rightToLeft ? "→" : "←"
+          tooltipText: view.strings.t("back") + " (Esc)"
+          onClicked: view.toggleSettings()
+        }
       }
       Toggle {
         id: heightSwitch
@@ -577,18 +603,15 @@ Rectangle {
           font.bold: true
           opacity: 0.8
         }
-        BorderSurface {
-          readonly property bool focused: list.currentIndex === line.index && (list.activeFocus || view.activeFocus)
-          readonly property bool hot: mouse.containsMouse
+        CursorSurface {
+          foreground: view.ink
+          bordered: true
+          current: line.unread
+          hasCursor: list.currentIndex === line.index && (list.activeFocus || view.activeFocus || view.pointerCursor)
           width: parent.width - (line.modelData.child ? Style.spacing.panelPadding : 0)
           anchors.right: parent.right
           padding: view.gap
           height: content.implicitHeight + contentTopInset + contentBottomInset
-          radius: Style.cornerRadius
-          color: line.unread && !focused && !hot
-            ? Style.selectedFillFor(view.ink, Commons.Color.accent)
-            : Style.controlFill(focused, hot, view.ink, Commons.Color.accent)
-          borderSpec: Border.controlSpec(focused ? "focus" : hot ? "hover-cursor" : "normal", view.ink, Commons.Color.accent)
           Rectangle {
             visible: line.unread || line.row.urgency === 2
             anchors.left: parent.left
@@ -613,6 +636,7 @@ Rectangle {
             anchors.fill: parent
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
+            onPositionChanged: mouse => view.hoverRow(line.index, mapToGlobal(mouse.x, mouse.y))
             onClicked: view.activate(line.index)
           }
           Column {
@@ -727,6 +751,20 @@ Rectangle {
         text: view.strings.t("undo") + " (" + (view.stateData?.undo || 0) + ")"
         onClicked: view.service.send({action: "undo"})
       }
+    }
+  }
+
+  PanelKeyCatcher {
+    id: navigation
+    focus: false
+    blocked: view.settingsOpen || search.activeFocus
+    onMoveRequested: (dx, dy) => view.moveCursor(dx, dy)
+    onActivateRequested: view.activate(list.currentIndex)
+    onCloseRequested: view.escapePanel()
+    onTabRequested: direction => {
+      view.pointerCursor = false
+      const current = view.Window.window?.activeFocusItem || view
+      current.nextItemInFocusChain(direction > 0)?.forceActiveFocus()
     }
   }
 }

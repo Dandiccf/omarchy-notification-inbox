@@ -64,6 +64,7 @@
     .bar button { position: relative; background: transparent; color: inherit; border: 0; padding: 0 5px; height: 32px; }
     .bar button[aria-expanded="true"]::after { content: ""; position: absolute; width: 13px; height: 2px; left: 50%; bottom: 1px; transform: translateX(-50%); background: var(--blue); border-radius: 2px; }
     .bell { display: block; width: 18px; height: 18px; fill: currentColor; }
+    #bell[data-urgent="true"] { color: var(--warning); }
     .bell .body { fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linejoin: round; }
     .bar button[data-unread="true"] .body { fill: currentColor; }
     .bell .slash { display: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
@@ -96,7 +97,7 @@
       border-radius: 5px;
       white-space: normal;
     }
-    .control:hover:not(:disabled), .item:hover { background: var(--hover); }
+    .control:hover:not(:disabled) { background: var(--hover); }
     .control[aria-pressed="true"] { color: var(--blue); background: var(--hover); border-color: var(--blue); }
     .switch { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
     .search { margin-top: 6px; position: relative; display: flex; align-items: center; color: var(--sub); }
@@ -156,7 +157,7 @@
       border: 0;
       border-radius: 4px;
     }
-    .item:focus-visible { background: var(--hover); }
+
     .app-icon { display: grid; align-items: center; justify-items: center; width: 25px; height: 25px; color: var(--blue); border: 1px solid var(--line); border-radius: 5px; font-size: 15px; }
     .entry[data-critical="true"] .app-icon, .critical { color: var(--warning); }
     .item-main, .app, .subject, .excerpt { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -165,6 +166,7 @@
       background: color-mix(in srgb, var(--blue) 10%, transparent);
       box-shadow: inset 3px 0 var(--blue);
     }
+    .entry > .item:focus { background: var(--hover); }
     .entry[data-unread="true"] > .item .subject,
     .entry[data-unread="true"] > .item .app { font-weight: 700; color: var(--ink); }
     .excerpt, .metadata { color: var(--sub); font-size: 11px; }
@@ -501,6 +503,10 @@
       button.setAttribute('aria-expanded', isExpanded);
       button.id = 'row-' + key;
       button.dataset.key = key;
+      button.addEventListener('pointermove', event => {
+        if (document.activeElement !== search && event.pointerType === 'mouse' && (event.movementX || event.movementY))
+          button.focus({preventScroll:true});
+      });
       button.addEventListener('focus', () => { selected = key; });
       const chevron = make('button', 'chevron', isExpanded ? '⌃' : '⌄');
       chevron.title = isExpanded ? 'Details schließen' : 'Details anzeigen';
@@ -661,6 +667,7 @@
       const unread = examples.filter(entry => entry.unread && !hiddenIds.has(entry.id)).length;
       document.querySelector('[data-filter="unread"]').textContent = unread ? 'Ungelesen (' + unread + ')' : 'Ungelesen';
       bell.dataset.unread = unread > 0;
+      bell.dataset.urgent = examples.some(item => item.critical && item.unread && !hiddenIds.has(item.id));
       bell.setAttribute('aria-label', 'Benachrichtigungen · ' + unread + ' ungelesen' + (bell.dataset.dnd === 'true' ? ' · Nicht stören ein' : ''));
       feedback.textContent = lastHidden.length ? lastHidden.length + ' ausgeblendet' :
         (matches.length === 1 ? '1 Meldung' : matches.length + ' Meldungen');
