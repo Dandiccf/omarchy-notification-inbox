@@ -80,14 +80,12 @@
       box-shadow: 0 8px 22px #0003;
     }
     .panel[hidden], [hidden] { display: none; }
-    .panel-head, .tools, .filters, .actions, .status, .row-actions {
+    .tools, .filters, .actions, .status, .row-actions {
       display: flex;
       align-items: center;
       gap: 6px;
     }
-    .panel-head, .tools, .status { justify-content: space-between; }
-    .panel-head { margin-bottom: 12px; }
-    h1 { font-size: 17px; line-height: 1.25; margin: 0; letter-spacing: -.025em; }
+    .tools, .status { justify-content: space-between; }
     .control {
       padding: 5px 8px;
       min-height: 29px;
@@ -103,14 +101,23 @@
     .switch-track { display: inline-flex; align-items: center; width: 23px; height: 13px; padding: 2px; border: 1px solid var(--sub); border-radius: 9px; }
     .switch-track::before { content: ""; background: currentColor; width: 7px; height: 7px; border-radius: 50%; }
     .switch[aria-pressed="true"] .switch-track { justify-content: flex-end; border-color: currentColor; }
-    .search { position: relative; display: flex; align-items: center; color: var(--sub); }
+    .search { margin-top: 6px; position: relative; display: flex; align-items: center; color: var(--sub); }
     .search::before { content: ""; position: absolute; left: 11px; top: 10px; width: 9px; height: 9px; border: 1.5px solid currentColor; border-radius: 50%; pointer-events: none; }
     .search::after { content: ""; position: absolute; left: 21px; top: 20px; width: 6px; height: 1.5px; background: currentColor; transform: rotate(45deg); pointer-events: none; }
     .search input { width: 100%; min-height: 34px; padding: 6px 10px 6px 32px; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 5px; }
     .search input::placeholder { color: var(--sub); opacity: 1; }
-    .tools { margin: 9px 0 1px; flex-wrap: wrap; }
+    .tools, .status { flex-wrap: wrap; }
+    .tools .control { border-color: transparent; }
+    .tools .filters { gap: 1px; }
+    .tools .control[aria-pressed="true"] { font-weight: 650; }
+    .tools .icons { display: flex; gap: 3px; }
+    .tools #find { position: relative; width: 30px; }
+    #find[aria-expanded="false"]::before { content: ""; position: absolute; width: 10px; height: 10px; left: 7px; top: 6px; border: 1.5px solid currentColor; border-radius: 50%; }
+    #find[aria-expanded="false"]::after { content: ""; position: absolute; width: 7px; height: 1.5px; background: currentColor; transform: rotate(45deg); left: 17px; top: 18px; }
+    #find[aria-expanded="true"] { font-size: 16px; }
+    .actions { margin-inline-start: auto; }
     .tools button, .row-actions button { font-size: 11px; }
-    .list { margin-top: 6px; min-height: 328px; max-height: 328px; overflow: auto; scrollbar-color: var(--line) transparent; border-radius: 4px; }
+    .list { margin-top: 6px; height: 423px; overflow: auto; scrollbar-color: var(--line) transparent; border-radius: 4px; }
     .group-title { display: flex; align-items: center; gap: 7px; margin: 9px 0 5px; color: var(--sub); font-size: 11px; font-weight: 650; }
     .group-title::after { content: ""; flex: 1; height: 1px; background: var(--line); }
     .entry { margin: 0 0 5px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); overflow: hidden; }
@@ -153,8 +160,8 @@
       .bar { padding: 0 7px; }
       .work-idle, .bar-network { display: none; }
       .panel { padding: 10px; }
-      .panel-head { flex-wrap: wrap; margin-bottom: 8px; }
-      .tools .actions { margin-top: 1px; }
+      .tools .control { padding-inline: 5px; }
+      .switch span:first-child { display: none; }
     }
   </style>
 </head>
@@ -176,30 +183,30 @@
           <span aria-hidden="true">⏻</span>
         </div>
       </div>
-      <section class="panel" id="panel" aria-labelledby="heading">
-        <header class="panel-head">
-          <h1 id="heading">Benachrichtigungen</h1>
-          <button type="button" class="control switch" id="dnd" aria-pressed="false">
-            <span>Nicht stören</span><span class="switch-track" aria-hidden="true"></span><span id="dnd-state">Aus</span>
-          </button>
-        </header>
-        <label class="search">
-          <input type="search" id="search" aria-label="Meldungen durchsuchen" placeholder="Meldungen durchsuchen" maxlength="160">
-        </label>
+      <section class="panel" id="panel" aria-label="Benachrichtigungen">
         <div class="tools">
           <div class="filters" role="group" aria-label="Meldungen filtern">
             <button type="button" class="control" data-filter="all" aria-pressed="true">Alle</button>
             <button type="button" class="control" data-filter="unread" aria-pressed="false">Ungelesen</button>
             <button type="button" class="control" data-filter="active" aria-pressed="false">Aktiv</button>
           </div>
+          <div class="icons">
+            <button type="button" class="control" id="find" aria-label="Suche" aria-expanded="false" aria-controls="search" title="Suche (Strg+F)"></button>
+            <button type="button" class="control switch" id="dnd" aria-label="Nicht stören" title="Nicht stören" aria-pressed="false">
+              <span>Nicht stören</span><span class="switch-track" aria-hidden="true"></span><span id="dnd-state">Aus</span>
+            </button>
+          </div>
+        </div>
+        <label class="search" hidden>
+          <input type="search" id="search" aria-label="Meldungen durchsuchen" placeholder="Meldungen durchsuchen" maxlength="160">
+        </label>
+        <div class="list" id="list" role="region" aria-label="Meldungsliste" tabindex="0"></div>
+        <footer class="status">
+          <span id="feedback" aria-live="polite"></span>
           <div class="actions" role="group" aria-label="Aktionen für alle Treffer">
             <button type="button" class="control" id="read-all">Treffer lesen</button>
             <button type="button" class="control" id="hide-all">Treffer ausblenden</button>
           </div>
-        </div>
-        <div class="list" id="list" role="region" aria-label="Meldungsliste" tabindex="0"></div>
-        <footer class="status">
-          <span id="feedback" aria-live="polite"></span>
           <button type="button" class="control" id="undo" hidden>Rückgängig</button>
         </footer>
       </section>
@@ -220,6 +227,19 @@
     const list = document.getElementById('list');
     const bell = document.getElementById('bell');
     const search = document.getElementById('search');
+    const find = document.getElementById('find');
+    function showSearch(open) {
+      search.parentElement.hidden = !open;
+      find.setAttribute('aria-expanded', open);
+      find.textContent = open ? '×' : '';
+      if (open) search.focus();
+      else {
+        search.value = '';
+        render();
+        (buttons.get(selected) || list).focus();
+      }
+    }
+    find.addEventListener('click', () => showSearch(search.parentElement.hidden));
     const readAll = document.getElementById('read-all');
     const hideAll = document.getElementById('hide-all');
     const feedback = document.getElementById('feedback');
@@ -364,10 +384,11 @@
       readAll.disabled = !matches.some(item => item.unread);
       hideAll.disabled = !matches.length;
       const unread = examples.filter(entry => entry.unread && !hiddenIds.has(entry.id)).length;
+      document.querySelector('[data-filter="unread"]').textContent = unread ? 'Ungelesen (' + unread + ')' : 'Ungelesen';
       bell.dataset.unread = unread > 0;
       bell.setAttribute('aria-label', 'Benachrichtigungen · ' + unread + ' ungelesen' + (bell.dataset.dnd === 'true' ? ' · Nicht stören ein' : ''));
       feedback.textContent = lastHidden.length ? lastHidden.length + ' ausgeblendet' :
-        (matches.length === 1 ? '1 Meldung' : matches.length + ' Meldungen') + (unread ? ' · ' + unread + ' ungelesen' : '');
+        (matches.length === 1 ? '1 Meldung' : matches.length + ' Meldungen');
       undo.hidden = !lastHidden.length;
       if (focusKey || listHadFocus) (buttons.get(focusKey || selected) || buttons.values().next().value || list).focus();
     }
@@ -410,17 +431,15 @@
       if (panel.hidden) return;
       if (event.key === 'Escape') {
         event.preventDefault();
-        if (search === document.activeElement || search.value) {
-          search.value = '';
-          render();
-          (buttons.get(selected) || list).focus();
+        if (!search.parentElement.hidden) {
+          showSearch(false);
         } else {
           setPanel(false);
           bell.focus();
         }
       } else if (event.key.toLowerCase() === 'f' && (event.ctrlKey || event.metaKey)) {
         event.preventDefault();
-        search.focus();
+        showSearch(true);
       } else if (list.contains(event.target) && ['ArrowDown', 'ArrowUp'].includes(event.key)) {
         event.preventDefault();
         const rows = [...buttons.values()];

@@ -18,6 +18,18 @@ Rectangle {
   color: Qt.rgba(tone.r, tone.g, tone.b, 1)
   property string filter: "all"
   property bool settingsOpen: false
+  property bool searching: false
+  readonly property int unreadCount: rows.filter(row => row.unread).length
+  function toggleSearch() {
+    searching = !searching
+    if (searching) {
+      settingsOpen = false
+      search.forceActiveFocus()
+    } else {
+      search.clear()
+      list.forceActiveFocus()
+    }
+  }
   property string confirm: ""
   property var expanded: []
   property string selectedKey: ""
@@ -33,6 +45,7 @@ Rectangle {
     service.send({action, keys: items.map(item => action === "hide" ? item.token : item.key)})
   }
   function resetView() {
+    searching = false
     search.clear()
     filter = "all"
     expanded = []
@@ -115,13 +128,11 @@ Rectangle {
     if (event.key === Qt.Key_Escape) {
       if (confirm) confirm = ""
       else if (settingsOpen) settingsOpen = false
-      else if (search.activeFocus || search.text) {
-        search.clear()
-        list.forceActiveFocus()
-      } else dismiss()
+      else if (searching) toggleSearch()
+      else dismiss()
     } else if (event.key === Qt.Key_F && event.modifiers & Qt.ControlModifier) {
-      settingsOpen = false
-      search.forceActiveFocus()
+      if (!searching) toggleSearch()
+      else search.forceActiveFocus()
     } else if (!settingsOpen && (event.key === Qt.Key_Down || event.key === Qt.Key_Up)) {
       list.forceActiveFocus()
       choose(list.currentIndex + (event.key === Qt.Key_Down ? 1 : -1))
@@ -144,6 +155,10 @@ Rectangle {
     fontSize: Style.font.bodySmall
     foreground: view.ink
   }
+  component Tool: Action {
+    bordered: false
+    horizontalPadding: view.width < Style.space(360) ? Style.spacing.labelGap : Style.spacing.controlPaddingX
+  }
   component Actions: Flow {
     required property var items
     readonly property var unreadItems: items.filter(item => item.unread)
@@ -165,29 +180,46 @@ Rectangle {
     Flow {
       Layout.fillWidth: true
       spacing: view.gap
-      Label {
-        width: Math.max(implicitWidth, parent.width - quietButton.width - gear.width - 2 * view.gap)
-        height: quietButton.height
-        verticalAlignment: Text.AlignVCenter
-        text: view.strings.t("title")
-        font.pixelSize: Style.font.title
-        font.bold: true
+      Row {
+        id: filters
+        Repeater {
+          model: ["all", "unread", "active"]
+          Tool {
+            required property string modelData
+            selected: view.filter === modelData
+            text: modelData === "unread" && view.unreadCount
+              ? view.strings.t("unreadTab").arg(view.number(view.unreadCount))
+              : view.strings.t(modelData)
+            onClicked: view.filter = modelData
+          }
+        }
       }
-      Action {
-        id: quietButton
-        text: view.strings.t("quiet") + " · " + view.strings.t(view.stateData?.dnd || "unknown")
-        selected: view.stateData?.dnd === "on"
-        enabled: !!view.stateData?.dnd
-        onClicked: view.service.send({action: "dnd", value: selected ? "off" : "on"})
-      }
-      Action {
-        id: gear
-        text: "󰒓"
-        tooltipText: view.strings.t("settings")
-        selected: view.settingsOpen
-        onClicked: {
-          view.settingsOpen = !view.settingsOpen
-          view.confirm = ""
+      Row {
+        leftPadding: Math.max(0, view.width - filters.width - view.gap - tools.width)
+        Row {
+          id: tools
+          Tool {
+            iconText: view.searching ? "󰅖" : "󰍉"
+            tooltipText: view.strings.t(view.searching ? "closeSearch" : "search") + (view.searching ? " (Esc)" : " (Ctrl+F)")
+            selected: view.searching
+            onClicked: view.toggleSearch()
+          }
+          Tool {
+            iconText: selected ? "󰂛" : "󰂚"
+            tooltipText: view.strings.t("quiet") + " · " + view.strings.t(view.stateData?.dnd || "unknown")
+            selected: view.stateData?.dnd === "on"
+            enabled: !!view.stateData?.dnd
+            onClicked: view.service.send({action: "dnd", value: selected ? "off" : "on"})
+          }
+          Tool {
+            iconText: "󰒓"
+            tooltipText: view.strings.t("settings")
+            selected: view.settingsOpen
+            onClicked: {
+              view.settingsOpen = !view.settingsOpen
+              view.confirm = ""
+            }
+          }
         }
       }
     }
@@ -256,25 +288,12 @@ Rectangle {
     }
     TextField {
       id: search
+      visible: view.searching
       Layout.fillWidth: true
       foreground: view.ink
       placeholderText: view.strings.t("search")
       maximumLength: 160
       activeFocusOnTab: true
-    }
-    Flow {
-      Layout.fillWidth: true
-      spacing: view.gap
-      Repeater {
-        model: ["all", "unread", "active"]
-        Action {
-          required property string modelData
-          selected: view.filter === modelData
-          text: view.strings.t(modelData)
-          onClicked: view.filter = modelData
-        }
-      }
-      Actions { items: view.matches; visible: items.length > 0; width: Math.min(view.width, children[0].implicitWidth + children[1].implicitWidth + view.gap) }
     }
     ListView {
       id: list
@@ -396,12 +415,18 @@ Rectangle {
     }
     RowLayout {
       Layout.fillWidth: true
-      Label { Layout.fillWidth: true; text: view.count("items", view.matches.length) }
+      spacing: view.gap
       Label {
-        readonly property int unreadCount: view.matches.filter(item => item.unread).length
-        visible: unreadCount > 0
-        text: view.strings.t("unreadCount").arg(view.number(unreadCount))
-        font.bold: true
+        Layout.fillWidth: true
+        visible: !view.stateData?.undo
+        text: view.count("items", view.matches.length)
+        font.pixelSize: Style.font.bodySmall
+        opacity: 0.8
+      }
+      Actions {
+        items: view.matches
+        visible: items.length > 0 && (!view.stateData?.undo || view.width >= Style.space(400))
+        Layout.maximumWidth: view.width
       }
       Action {
         visible: !!view.stateData?.undo

@@ -1,4 +1,5 @@
 {
+  "unreadTab":"Ungelesen (%1)", "closeSearch":"Suche schließen",
   "new":"Neu", "newCount":"%1 von %2 neu", "unreadCount":"%1 ungelesen",
   "title":"Benachrichtigungen", "quiet":"Nicht stören", "on":"Ein", "off":"Aus", "unknown":"?",
   "all":"Alle", "active":"Aktiv", "history":"Verlauf", "unread":"Ungelesen",
