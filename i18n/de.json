@@ -1,4 +1,5 @@
 {
+  "hideOne":"Ausblenden", "copyImage":"Bild kopieren", "copied":"Bild kopiert", "copyFailed":"Kopieren fehlgeschlagen",
   "justNow":"Gerade eben", "minutesAgo":"vor %1 Min.", "hoursAgo":"vor %1 Std.",
   "fullHeight":"Volle Bildschirmhöhe",
   "time":"Zeit", "apps":"Apps", "switchTime":"Nach Zeit sortieren", "switchApps":"Nach App gruppieren", "today":"Heute", "allNew":"%1 neu",

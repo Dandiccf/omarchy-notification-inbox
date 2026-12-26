@@ -69,6 +69,7 @@ Rectangle {
   property string confirm: ""
   property var expanded: []
   property string selectedKey: ""
+  property string revealScreenshot: ""
   readonly property var rows: (stateData?.rows || []).map(row => {
     if (row.summary !== "Verification notification" || row.body !== "[redacted]") return row
     return Object.assign({}, row, {summary: strings.t("verification"), body: strings.t("redacted")})
@@ -90,6 +91,7 @@ Rectangle {
     confirm = ""
     settingsOpen = false
     selectedKey = ""
+    revealScreenshot = ""
     list.positionViewAtBeginning()
   }
   function choose(index) {
@@ -98,12 +100,17 @@ Rectangle {
     selectedKey = lines[list.currentIndex].key
     list.positionViewAtIndex(list.currentIndex, ListView.Contain)
   }
+  function revealSelected(key) {
+    if (selectedKey === key && expanded.includes(key))
+      list.positionViewAtIndex(list.currentIndex, ListView.Contain)
+  }
   function activate(index) {
     if (!lines[index]) return
     const line = lines[index]
     selectedKey = line.key
     list.forceActiveFocus()
     const open = expanded.includes(line.key)
+    revealScreenshot = !open && line.items.length === 1 && line.row.screenshot ? line.key : ""
     if (open) {
       const closing = new Set(line.items.map(item => item.key))
       closing.add(line.key)
@@ -114,6 +121,7 @@ Rectangle {
   function glyph(row) {
     if (row.urgency === 2) return "󰀪"
     const app = row.app.toLowerCase()
+    if (app === "omasnap") return "󰄀"
     if (/mail|thunderbird/.test(app)) return "󰇮"
     if (/calendar/.test(app)) return "󰃭"
     if (/file|download/.test(app)) return "󰉋"
@@ -194,6 +202,9 @@ Rectangle {
       else if (settingsOpen) toggleSettings()
       else if (searching) toggleSearch()
       else dismiss()
+    } else if (ctrl && key === Qt.Key_C && list.activeFocus && lines[list.currentIndex]?.row.screenshot
+               && lines[list.currentIndex].items.length === 1 && expanded.includes(lines[list.currentIndex].key)) {
+      service.send({action: "copyScreenshot", key: lines[list.currentIndex].key})
     } else if (ctrl && key === Qt.Key_Comma) {
       toggleSettings()
     } else if (ctrl && key === Qt.Key_G && !search.text.trim()) {
@@ -235,15 +246,31 @@ Rectangle {
   }
   component Actions: Flow {
     required property var items
+    property string screenshotKey: ""
     readonly property var unreadItems: items.filter(item => item.unread)
+    // A wrapped Flow reports the width of its widest row. Measure both
+    // controls independently so a longer counter cannot lock it into two rows.
+    readonly property int singleRowWidth: Math.ceil(hideButton.implicitWidth
+      + (unreadItems.length ? readButton.implicitWidth + spacing : 0))
     spacing: view.gap
     Action {
+      id: readButton
       text: view.strings.t("read").arg(view.number(parent.unreadItems.length))
       visible: parent.unreadItems.length > 0
       onClicked: view.send("read", parent.unreadItems)
     }
     Action {
-      text: view.strings.t("hide").arg(view.number(parent.items.length))
+      visible: !!parent.screenshotKey
+      readonly property var result: view.service?.copyResult
+      text: view.strings.t(result?.key === parent.screenshotKey
+        ? (result.ok ? "copied" : "copyFailed") : "copyImage")
+      tooltipText: view.strings.t("copyImage") + " (Ctrl+C)"
+      onClicked: view.service.send({action: "copyScreenshot", key: parent.screenshotKey})
+    }
+    Action {
+      id: hideButton
+      text: parent.items.length === 1 ? view.strings.t("hideOne")
+        : view.strings.t("hide").arg(view.number(parent.items.length))
       onClicked: view.send("hide", parent.items)
     }
   }
@@ -522,7 +549,29 @@ Rectangle {
               wrapMode: line.showing && !line.group ? Text.Wrap : Text.NoWrap
               maximumLineCount: line.showing && !line.group ? 4096 : 1
             }
-            Actions { width: parent.width; visible: line.showing; items: line.modelData.items }
+            Image {
+              id: preview
+              onStatusChanged: {
+                if (status === Image.Ready && view.revealScreenshot === line.modelData.key) {
+                  view.revealScreenshot = ""
+                  Qt.callLater(view.revealSelected, line.modelData.key)
+                }
+              }
+              width: parent.width
+              height: visible ? Math.min(Style.space(240), width * implicitHeight / Math.max(1, implicitWidth)) : 0
+              visible: status === Image.Ready
+              source: line.showing && !line.group && line.row.screenshot ? line.row.screenshot : ""
+              sourceSize: Qt.size(1024, 768)
+              fillMode: Image.PreserveAspectFit
+              asynchronous: true
+              cache: false
+            }
+            Actions {
+              width: parent.width
+              visible: line.showing
+              items: line.modelData.items
+              screenshotKey: preview.visible ? line.row.key : ""
+            }
             Action {
               visible: !!line.appWindow
               text: view.strings.t("app")
@@ -548,9 +597,11 @@ Rectangle {
       Actions {
         items: view.matches
         visible: items.length > 0 && (!view.stateData?.undo || view.width >= Style.space(400))
-        Layout.maximumWidth: view.width
+        Layout.preferredWidth: singleRowWidth
+        Layout.maximumWidth: view.width - (undoButton.visible ? undoButton.implicitWidth + view.gap : 0)
       }
       Action {
+        id: undoButton
         visible: !!view.stateData?.undo
         text: view.strings.t("undo")
         onClicked: view.service.send({action: "undo"})

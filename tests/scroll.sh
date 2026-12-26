@@ -33,14 +33,30 @@ ShellRoot {
     }
   }
   Timer {
-    property int step: 0
+    property int step: -3
+    property var original
     property real before: 0
     property var list
     interval: 180
     running: true
     repeat: true
     onTriggered: {
-      if (step === 0) {
+      if (step < 0) {
+        if (step === -3) original = backend.snapshot
+        if (step === -1) {
+          const footer = view.children[0].children[view.children[0].children.length - 1]
+          const buttons = footer.children[1]
+          if (buttons.children[2].y !== 0 || buttons.width < buttons.singleRowWidth) {
+            console.log("FOOTER FAIL")
+            Qt.quit()
+            return
+          }
+          backend.snapshot = original
+        } else {
+          const rows = original.rows.slice(0, step === -3 ? 9 : 100)
+          backend.snapshot = {dnd: "off", rows: rows.map(row => Object.assign({}, row, {unread:true}))}
+        }
+      } else if (step === 0) {
         list = view.children[0].children.find(child => child instanceof ListView)
         if (view.filter !== "unread" || list.count !== 0) {
           console.log("DEFAULT FILTER FAIL")

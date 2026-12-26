@@ -8,7 +8,7 @@ Find missed notifications, search active messages and history, and control Do No
 
 ## Install
 
-Development release for Omarchy 4.6.3. Requires the built-in notification service, Quickshell, Python 3 and the Omarchy CLI.
+Development release for Omarchy 4.6.3. Requires the built-in notification service, Quickshell, Python 3.13+ and the Omarchy CLI. Copying images uses wl-copy.
 
 ```sh
 omarchy plugin add https://github.com/Dandiccf/omarchy-notification-inbox.git --enable
@@ -21,6 +21,7 @@ Open the bell or run `omarchy-shell shell toggle io.github.dandiccf.notification
 | Ctrl+1 / 2 / 3 | All / Unread / Active |
 | Ctrl+G | Switch between Time and Apps outside search results |
 | Ctrl+F | Search |
+| Ctrl+C | Copy the selected expanded screenshot as PNG |
 | Ctrl+, | Settings, with focus on the height switch |
 | Up / Down | Previous / next message |
 | Enter | Expand or collapse the selection |
@@ -32,6 +33,8 @@ Open the bell or run `omarchy-shell shell toggle io.github.dandiccf.notification
  Time shows the newest arrivals first and stacks only consecutive messages from the same app and source on the same day. For the first six hours, Time shows the age of the latest arrival in each stack. Older messages show clock times. Apps groups them across intervening senders within Active and History. Searches show individual matches by time. Critical alerts stay separate. Each stack previews the newest unread message and shows how many are new. Opening a group preserves unread status. Bulk actions affect every matching notification, including collapsed groups. Undo hiding within ten seconds. Hiding an active notification lets it appear again when it closes.
 
 ## Storage
+
+Open an omasnap message with Enter or a click to preview its saved PNG. Copy image puts the PNG on the clipboard. The plugin recognizes local `screenshot-*.png` files in `~/Pictures` and `~/Pictures/Screenshots`. Neither the file nor its path is added to the text archive.
 
 The plugin reads Omarchy’s live and history JSON files. A local Python process maintains read and hidden keys under `$XDG_STATE_HOME/omarchy-notification-inbox` (defaults to `~/.local/state/omarchy-notification-inbox`). The gear opens settings. Toggle Full screen height to use the available monitor height or return to the compact panel. The setting persists across restarts. Optional text storage starts disabled. Enabling it retains newly closed messages for seven days and up to 500 entries by default. Click the day or count setting to cycle limits. Clearing or disabling the archive deletes the plugin’s copies after confirmation. Native history remains visible. Removing the plugin leaves local state in place.
 

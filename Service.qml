@@ -11,6 +11,8 @@ Item {
   property var barWidgetRegistry: null
   property string omarchyPath: ""
   property var snapshot: null
+  property var copyResult: null
+  Timer { id: clearResult; interval: 2200; onTriggered: root.copyResult = null }
   readonly property string directory: Quickshell.env("HOME") + "/.local/state/omarchy/notifications/"
   function send(request) {
     if (worker.running) worker.write(JSON.stringify(request) + "\n")
@@ -22,7 +24,13 @@ Item {
     stdinEnabled: true
     running: true
     stdout: SplitParser {
-      onRead: data => { root.snapshot = JSON.parse(data) }
+      onRead: data => {
+        const message = JSON.parse(data)
+        if (message.copyResult) {
+          root.copyResult = message.copyResult
+          clearResult.restart()
+        } else root.snapshot = message
+      }
     }
     onExited: {
       root.snapshot = null

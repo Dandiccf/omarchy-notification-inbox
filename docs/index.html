@@ -6,12 +6,12 @@
   <title>Notification Inbox · Omarchy-Mockup</title>
   <style>
     * { box-sizing: border-box; }
-    body { margin: 0; color: var(--foreground, #d9deef); font: 13px/1.35 var(--font-sans, system-ui, sans-serif); }
+    body { margin: 0; background: #11121a; color: var(--foreground, #d9deef); font: 13px/1.35 var(--font-sans, system-ui, sans-serif); }
     button, input { font: inherit; }
     button { cursor: pointer; }
     button:disabled { cursor: default; opacity: .46; }
     button:focus-visible, input:focus-visible, .list:focus-visible { outline: 2px solid var(--blue, #7aa2f7); outline-offset: -2px; }
-    .controls { display: flex; justify-content: flex-end; gap: 5px; margin-bottom: 8px; }
+    .controls { display: flex; justify-content: flex-end; gap: 5px; margin: 8px; }
     .controls button { color: inherit; background: transparent; border: 1px solid var(--border, #535a6b); padding: 4px 11px; border-radius: 5px; }
     .controls button[aria-pressed="true"] { background: var(--secondary, #313646); }
     .desktop {
@@ -63,10 +63,11 @@
     .work-idle { color: var(--sub); }
     .bar button { position: relative; background: transparent; color: inherit; border: 0; padding: 0 5px; height: 32px; }
     .bar button[aria-expanded="true"]::after { content: ""; position: absolute; width: 13px; height: 2px; left: 50%; bottom: 1px; transform: translateX(-50%); background: var(--blue); border-radius: 2px; }
-    .bell { position: relative; display: block; width: 11px; height: 11px; margin: 0 3px; border: 1.5px solid currentColor; border-radius: 6px 6px 2px 2px; }
-    .bell::after { content: ""; position: absolute; width: 3px; height: 2px; border-radius: 0 0 3px 3px; background: currentColor; bottom: -4px; left: 2.5px; }
-    #dnd[aria-pressed="true"] .bell::before, .bar button[data-dnd="true"] .bell::before { content: ""; position: absolute; left: -4px; top: 4px; width: 16px; height: 1.5px; transform: rotate(-45deg); background: currentColor; box-shadow: 0 0 0 1px var(--bar); }
-    .bar button[data-unread="true"] .bell { background: linear-gradient(transparent 44%, currentColor 45%); }
+    .bell { display: block; width: 18px; height: 18px; fill: currentColor; }
+    .bell .body { fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linejoin: round; }
+    .bar button[data-unread="true"] .body { fill: currentColor; }
+    .bell .slash { display: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
+    #dnd[aria-pressed="true"] .slash, .bar button[data-dnd="true"] .slash { display: block; }
     .panel {
       margin: 8px 8px 8px auto;
       width: min(458px, calc(100% - 16px));
@@ -103,7 +104,10 @@
     .search::after { content: ""; position: absolute; left: 21px; top: 20px; width: 6px; height: 1.5px; background: currentColor; transform: rotate(45deg); pointer-events: none; }
     .search input { width: 100%; min-height: 34px; padding: 6px 10px 6px 32px; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 5px; }
     .search input::placeholder { color: var(--sub); opacity: 1; }
-    .tools, .status { flex-wrap: wrap; }
+    .tools { flex-wrap: wrap; }
+    #feedback { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    .status button { white-space: nowrap; }
+    .details img { display: block; width: 100%; max-height: 240px; object-fit: contain; margin-bottom: 6px; }
     .tools .control { border-color: transparent; }
     .tools .filters { gap: 1px; }
     .tools .control[aria-pressed="true"] { font-weight: 650; }
@@ -159,6 +163,7 @@
     .empty { color: var(--sub); padding: 10px 1px; }
     @media (max-width: 410px) {
       .desktop { min-height: 609px; }
+      .status .control { padding-inline: 5px; font-size: 11px; }
       .bar { padding: 0 7px; }
       .work-idle, .bar-network { display: none; }
       .panel { padding: 10px; }
@@ -179,7 +184,11 @@
         <div class="bar-end">
           <span class="bar-network" aria-hidden="true">◈</span>
           <button type="button" id="bell" aria-label="Benachrichtigungen" aria-controls="panel" aria-expanded="true" data-dnd="false">
-            <span class="bell" aria-hidden="true"></span>
+            <svg class="bell" viewBox="0 0 20 20" aria-hidden="true">
+                <path class="body" d="M10 3.4 C6.9 3.4 5 5.7 5 9 C5 11.6 4.2 12.6 2.9 14 Q2.5 14.7 3.5 14.7 H16.5 Q17.5 14.7 17.1 14 C15.8 12.6 15 11.6 15 9 C15 5.7 13.1 3.4 10 3.4 Z"/>
+                <circle cx="10" cy="2.4" r="1.1"/><rect x="8" y="16.4" width="4" height="2.4" rx="1.2"/>
+                <path class="slash" d="M3 17L17 3"/>
+              </svg>
           </button>
           <span aria-hidden="true">⏻</span>
         </div>
@@ -196,7 +205,11 @@
             <button type="button" class="control" data-sort="apps" aria-pressed="false" title="Nach App gruppieren">Apps</button>
             <button type="button" class="control" id="find" aria-label="Suche" aria-expanded="false" aria-controls="search" title="Suche (Strg+F)"></button>
             <button type="button" class="control switch" id="dnd" aria-label="Nicht stören" title="Nicht stören" aria-pressed="false">
-              <span class="bell" aria-hidden="true"></span>
+              <svg class="bell" viewBox="0 0 20 20" aria-hidden="true">
+                <path class="body" d="M10 3.4 C6.9 3.4 5 5.7 5 9 C5 11.6 4.2 12.6 2.9 14 Q2.5 14.7 3.5 14.7 H16.5 Q17.5 14.7 17.1 14 C15.8 12.6 15 11.6 15 9 C15 5.7 13.1 3.4 10 3.4 Z"/>
+                <circle cx="10" cy="2.4" r="1.1"/><rect x="8" y="16.4" width="4" height="2.4" rx="1.2"/>
+                <path class="slash" d="M3 17L17 3"/>
+              </svg>
             </button>
             <button type="button" class="control" id="settings" aria-label="Einstellungen" aria-expanded="false" title="Einstellungen">⚙</button>
           </div>
@@ -220,7 +233,7 @@
   <script>
     const examples = [
       { id: 'disk', section: 'active', app: 'System', icon: '!', subject: 'Wenig Speicherplatz', body: 'Auf dem Systemlaufwerk sind noch 780 MB frei.', time: '11:40', unread: true, critical: true },
-      { id: 'download', section: 'active', app: 'Dateien', icon: '↓', subject: 'Download abgeschlossen', body: 'Das Paket wurde im Download-Ordner gespeichert.', time: '10:36', unread: true },
+      { id: 'shot', section: 'history', app: 'omasnap', icon: '▧', subject: 'Screenshot gespeichert und kopiert', body: '768 × 992', time: '10:36', unread: true },
       { id: 'mail-one', section: 'history', app: 'Mail', icon: '✉', subject: 'Entwurf für die nächste Woche', body: 'Mara hat die neue Fassung zur Durchsicht geschickt.', time: '11:21', unread: true },
       { id: 'mail-two', section: 'history', app: 'Mail', icon: '✉', subject: 'Termin bestätigt', body: 'Der Besprechungsraum ist für Montag reserviert.', time: '11:03', unread: true },
       { id: 'mail-three', section: 'history', app: 'Mail', icon: '✉', subject: 'Protokoll vom Freitag', body: 'Die Aufgaben aus dem letzten Treffen sind im Protokoll erfasst.', time: '10:44', unread: true },
@@ -338,7 +351,23 @@
       read.addEventListener('click', () => markRead(items));
       const dismiss = make('button', 'control', 'Ausblenden' + count);
       dismiss.addEventListener('click', () => hide(items));
-      actions.append(read, dismiss);
+      if (!read.disabled) actions.append(read);
+      if (items.length === 1 && items[0].id === 'shot') {
+        const copy = make('button', 'control copy-image', 'Bild kopieren');
+        copy.title = 'Bild kopieren (Strg+C)';
+        copy.addEventListener('click', async () => {
+          try {
+            const png = fetch('example.png').then(response => response.blob());
+            await navigator.clipboard.write([new ClipboardItem({'image/png': png})]);
+            copy.textContent = 'Bild kopiert';
+          } catch {
+            copy.textContent = 'Kopieren fehlgeschlagen';
+          }
+          setTimeout(() => { copy.textContent = 'Bild kopieren'; }, 2200);
+        });
+        actions.append(copy);
+      }
+      actions.append(dismiss);
       return actions;
     }
 
@@ -415,6 +444,15 @@
         const details = make('div', 'details');
         if (grouped) items.forEach(item => details.append(row([item])));
         else details.append(make('p', '', top.body));
+        if (!grouped && top.id === 'shot') {
+          const image = make('img');
+          image.alt = 'Beispielaufnahme der Inbox mit geöffnetem Mail-Stapel';
+          image.addEventListener('load', () => {
+            if (image.isConnected && document.activeElement === button) image.closest('.entry').scrollIntoView({block: 'nearest'});
+          });
+          image.src = 'example.png';
+          details.append(image);
+        }
         details.append(makeActions(items));
         entry.append(details);
       }
@@ -459,14 +497,15 @@
       list.scrollTop = oldTop;
       readAll.textContent = 'Als gelesen (' + matches.filter(item => item.unread).length + ')';
       hideAll.textContent = 'Ausblenden (' + matches.length + ')';
-      readAll.disabled = !matches.some(item => item.unread);
-      hideAll.disabled = !matches.length;
+      readAll.hidden = !matches.some(item => item.unread);
+      hideAll.disabled = hideAll.hidden = !matches.length;
       const unread = examples.filter(entry => entry.unread && !hiddenIds.has(entry.id)).length;
       document.querySelector('[data-filter="unread"]').textContent = unread ? 'Ungelesen (' + unread + ')' : 'Ungelesen';
       bell.dataset.unread = unread > 0;
       bell.setAttribute('aria-label', 'Benachrichtigungen · ' + unread + ' ungelesen' + (bell.dataset.dnd === 'true' ? ' · Nicht stören ein' : ''));
       feedback.textContent = lastHidden.length ? lastHidden.length + ' ausgeblendet' :
         (matches.length === 1 ? '1 Meldung' : matches.length + ' Meldungen');
+      feedback.hidden = !!lastHidden.length;
       undo.hidden = !lastHidden.length;
       if (focusKey || listHadFocus) (buttons.get(focusKey || selected) || buttons.values().next().value || list).focus();
     }
@@ -509,7 +548,10 @@
     desktop.addEventListener('keydown', event => {
       if (panel.hidden) return;
       const ctrl = event.ctrlKey || event.metaKey;
-      if (ctrl && event.key === ',') {
+      if (ctrl && event.key.toLowerCase() === 'c' && event.target.dataset.key === 'shot' && event.target.getAttribute('aria-expanded') === 'true') {
+        event.preventDefault();
+        event.target.parentElement.querySelector('.copy-image').click();
+      } else if (ctrl && event.key === ',') {
         event.preventDefault();
         showSettings(heightSwitch.parentElement.hidden);
       } else if (ctrl && event.key.toLowerCase() === 'g' && !search.value.trim()) {

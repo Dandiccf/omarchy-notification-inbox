@@ -38,6 +38,26 @@ def clean(row, history):
     return item
 
 
+def screenshot(entry):
+    # Read only the saved image path. Notification actions are never executed.
+    if entry.get("app") != "omasnap" or not isinstance(entry.get("execArgv"), str):
+        return None
+    try:
+        args = json.loads(entry["execArgv"])
+        if not (isinstance(args, list) and len(args) == 2 and args[0] == "xdg-open"
+                and isinstance(args[1], str)):
+            return None
+        path = Path(args[1])
+        pictures = Path.home() / "Pictures"
+        if (path.parent in (pictures, pictures / "Screenshots")
+                and path.match("screenshot-*.png") and path.resolve(strict=True) == path
+                and path.is_file()):
+            return path.as_uri()
+    except (OSError, ValueError, RuntimeError):
+        pass
+    return None
+
+
 def load(path, limit):
     with path.open("rb") as stream:
         data = stream.read(limit + 1)
@@ -90,6 +110,9 @@ class Store:
                 for entry in raw[:100]:
                     item = clean(entry, history)
                     if item and item["ts"] <= time.time() + 300:
+                        preview = screenshot(entry)
+                        if preview:
+                            item["screenshot"] = preview
                         rows.setdefault(item["key"], item)
                 self.native[name] = rows
                 self.valid.add(name)
@@ -169,6 +192,24 @@ class Store:
                     copies=len(state["archive"]))
 
 
+def copy_screenshot(row):
+    if not row.get("screenshot"):
+        return False
+    try:
+        path = Path.from_uri(row["screenshot"])
+        if path.resolve(strict=True) != path or not path.is_file():
+            return False
+        with path.open("rb", buffering=0) as image:
+            if image.read(8) != b"\x89PNG\r\n\x1a\n":
+                return False
+            image.seek(0)
+            subprocess.run(["wl-copy", "--type", "image/png"], stdin=image, check=True,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=4)
+        return True
+    except (ValueError, OSError, RuntimeError, subprocess.SubprocessError):
+        return False
+
+
 def quiet(value=None):
     command = ["omarchy-shell", "notifications"]
     command += ["setDnd", value] if value in ("on", "off") else ["isDnd"]
@@ -212,6 +253,10 @@ def main():
             next_dnd = now + 30
         result = store.update(request)
         result["dnd"] = dnd
+        if request.get("action") == "copyScreenshot":
+            key = request.get("key")
+            row = next((r for r in result["rows"] if r["key"] == key), {})
+            print(json.dumps({"copyResult": {"key": key, "ok": copy_screenshot(row)}}), flush=True)
         if result != last:
             print(json.dumps(result, separators=(",", ":")), flush=True)
             last = result

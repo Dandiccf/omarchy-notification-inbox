@@ -41,27 +41,21 @@ BarWidget {
         anchors.fill: parent
         preferredRendererType: Shape.CurveRenderer
         ShapePath {
-          fillGradient: LinearGradient {
-            y1: 4
-            y2: 14
-            GradientStop { position: 0.44; color: "transparent" }
-            GradientStop { position: 0.45; color: bell.unread ? bell.foreground : "transparent" }
-          }
+          fillColor: bell.unread ? bell.foreground : "transparent"
           strokeColor: bell.foreground
           strokeWidth: 1.4
-          startX: 5
-          startY: 9
-          PathArc { x: 15; y: 9; radiusX: 5; radiusY: 5 }
-          PathLine { x: 15; y: 13 }
-          PathQuad { x: 14; y: 14; controlX: 15; controlY: 14 }
-          PathLine { x: 6; y: 14 }
-          PathQuad { x: 5; y: 13; controlX: 5; controlY: 14 }
-          PathLine { x: 5; y: 9 }
+          joinStyle: ShapePath.RoundJoin
+          PathSvg { path: "M10 3.4 C6.9 3.4 5 5.7 5 9 C5 11.6 4.2 12.6 2.9 14 Q2.5 14.7 3.5 14.7 H16.5 Q17.5 14.7 17.1 14 C15.8 12.6 15 11.6 15 9 C15 5.7 13.1 3.4 10 3.4 Z" }
         }
       }
       Rectangle {
-        x: 8.5; y: 15.5
-        width: 3; height: 2; radius: 1
+        x: 9; y: 1.3
+        width: 2; height: 2.2; radius: 1
+        color: bell.foreground
+      }
+      Rectangle {
+        x: 8; y: 16.4
+        width: 4; height: 2.4; radius: 1.2
         color: bell.foreground
       }
       Rectangle {

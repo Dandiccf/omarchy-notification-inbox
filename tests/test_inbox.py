@@ -5,7 +5,7 @@ import time
 import unittest
 from unittest.mock import patch
 
-from inbox import Store, DAY
+from inbox import Store, DAY, copy_screenshot
 
 
 class InboxTest(unittest.TestCase):
@@ -27,6 +27,44 @@ class InboxTest(unittest.TestCase):
             temp.write_text(json.dumps(rows))
             temp.replace(self.root / (name + ".json"))
         self.store.refresh()
+
+    def test_clipboard_receives_png_from_first_byte(self):
+        image = self.root / "example.png"
+        png = (Path(__file__).parents[1] / "docs/example.png").read_bytes()
+        image.write_bytes(png)
+        row = dict(screenshot=image.as_uri())
+
+        def check_copy(command, stdin, **kwargs):
+            self.assertEqual(command, ["wl-copy", "--type", "image/png"])
+            self.assertEqual(stdin.read(), png)
+
+        with patch("inbox.subprocess.run", side_effect=check_copy) as run:
+            self.assertTrue(copy_screenshot(row))
+            image.write_bytes(b"not an image")
+            self.assertFalse(copy_screenshot(row))
+            image.unlink()
+            self.assertFalse(copy_screenshot(row))
+            run.assert_called_once()
+
+    def test_screenshot_is_local_and_never_archived(self):
+        folder = self.root / "Pictures" / "Screenshots"
+        folder.mkdir(parents=True)
+        image = folder / "screenshot-test #1.png"
+        image.touch()
+        link = folder / "screenshot-link.png"
+        link.symlink_to(image)
+        self.store.update(dict(action="enable"))
+        def message(path, command="xdg-open"):
+            return dict(self.new, app="omasnap", closed_ts=time.time(),
+                        execArgv=json.dumps([command, str(path)]))
+        with patch.object(Path, "home", return_value=self.root):
+            self.files([], [message(image)])
+            self.assertEqual(self.store.update({})["rows"][0]["screenshot"], image.as_uri())
+            self.assertNotIn("screenshot", self.store.state["archive"][0])
+            for row in (message(link), message(image, "other"), message(self.root / "screenshot-test.png"),
+                        dict(message(image), app="other"), dict(message(image), execArgv="bad")):
+                self.files([], [row])
+                self.assertNotIn("screenshot", self.store.update({})["rows"][0])
 
     def test_panel_height_survives_restart(self):
         self.assertFalse(self.store.update({})["fullHeight"])
