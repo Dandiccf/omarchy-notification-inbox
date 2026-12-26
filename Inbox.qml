@@ -82,7 +82,7 @@ BarWidget {
     owner: root
     bar: root.bar
     contentWidth: fittedContentWidth(Style.space(480))
-    contentHeight: cappedContentHeight(root.dataSet?.fullHeight ? availableCardHeight : Style.space(620))
+    contentHeight: cappedContentHeight(root.dataSet?.fullHeight ? availableCardHeight : Style.space(loadedContent?.compact ? 240 : 620))
     focusTarget: loadedContent
     content: Component {
       InboxView {

@@ -48,7 +48,7 @@ ShellRoot {
         if (step === -1) {
           const footer = view.children[0].children[view.children[0].children.length - 1]
           const buttons = footer.children[1]
-          if (buttons.children[2].y !== 0 || buttons.width < buttons.singleRowWidth) {
+          if (buttons.children[3].y !== 0 || buttons.width < buttons.singleRowWidth) {
             console.log("FOOTER FAIL")
             Qt.quit()
             return
@@ -79,6 +79,7 @@ ShellRoot {
           Qt.quit()
           return
         }
+        if (step === 3 && view.arrivals !== 1) throw Error("Arrival indicator")
         if (step === 2) {
           const incoming = Object.assign({}, backend.snapshot.rows[0], {app: "New", key: "new"})
           backend.snapshot = {dnd: "off", rows: [incoming].concat(backend.snapshot.rows)}
@@ -110,6 +111,17 @@ ShellRoot {
           view.navigateStack(Qt.Key_Left)
           view.activate(0)
           if (backend.dismissed || !view.expanded.includes("more")) throw Error("Detail fallback")
+          const added = ["first", "second"].map((key,i) => Object.assign({}, incoming, {key,ts:incoming.ts+2-i}))
+          backend.snapshot = {rows:added.concat(incoming)}
+          if (!view.lines[0].open || !view.lines[3].child || view.selectedKey !== "more") throw Error("Reading interrupted")
+          view.resetView()
+          view.toggleSearch()
+          if (view.filter !== "all") throw Error("Search scope")
+          view.toggleSearch()
+          if (view.filter !== "unread") throw Error("Restore filter")
+          backend.snapshot = {rows:[Object.assign({}, incoming, {key:"latest", app:"Latest",ts:incoming.ts+60})].concat(added,incoming)}
+          if (!list.atYBeginning || view.selectedKey !== "latest") throw Error("Newest arrival")
+          stop()
           console.log("SCROLL PASS")
           Qt.quit()
           return
@@ -125,4 +137,5 @@ ShellRoot {
 EOF
 output=$(timeout 6 qs -p "$work/shell.qml" 2>&1)
 echo "$output"
+if grep -Eq "FAIL|TypeError|ReferenceError|Error: " <<<"$output"; then exit 1; fi
 grep -q 'SCROLL PASS' <<<"$output"

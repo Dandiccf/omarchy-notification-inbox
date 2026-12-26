@@ -77,20 +77,21 @@ test("time merges active and history, stacking only consecutive visible messages
     { ...mail, key: "active", app: "Files", ts: mail.ts - 80, active: true },
     { ...mail, key: "first", unread: false },
     { ...mail, key: "second", ts: mail.ts - 10 },
+    { ...mail, key: "extra", ts: mail.ts - 12 },
     { ...mail, key: "calendar", app: "Calendar", ts: mail.ts - 20 },
     { ...mail, key: "third", ts: mail.ts - 30 },
     { ...mail, key: "fourth", ts: mail.ts - 40 },
   ]
   const stacks = groups(events, "all", "", [])
-  assert.deepEqual(Array.from(stacks, line => line.row.key), ["first", "calendar", "third", "active"])
-  assert.equal(stacks[0].unread, 1)
+  assert.deepEqual(Array.from(stacks, line => line.row.key), ["first", "calendar", "third", "fourth", "active"])
+  assert.equal(stacks[0].unread, 2)
   assert.notEqual(stacks[0].key, stacks[2].key)
   const updated = groups([...events, { ...mail, key: "new", ts: mail.ts + 1 }], "all", "", [stacks[0].key])
   assert.equal(updated[0].key, stacks[0].key)
   assert.equal(updated[1].key, "new")
-  assert.equal(updated[5].items.length, 2)
+  assert.equal(updated[5].items.length, 1)
   assert.equal(groups(events, "all", "review", [], "apps")[0].key, "first")
-  assert.equal(groups(events, "all", "", [], "apps")[1].items.length, 4)
+  assert.equal(groups(events, "all", "", [], "apps")[1].items.length, 5)
 })
 
 test("activation matches active senders and named windows without guessing between applications", () => {
@@ -103,4 +104,13 @@ test("activation matches active senders and named windows without guessing betwe
   assert.equal(windowFor({app:"Mail"}, [editor, mail]), mail)
   assert.equal(windowFor({app:"Orca", source:"Unknown"}, [editor]), null)
   assert.equal(windowFor(row, [{...editor, focusHistoryID:4}, editor]), editor)
+})
+
+test("a third arrival retains open details and runs span at most half an hour", () => {
+  const events = [0, 30, 1800, 1801].map((age, i) => ({...mail, key:String(i), ts: new Date(2026,1,1,12).getTime()/1000-age}))
+  assert.equal(groups(events.slice(1,3), "all", "", []).length, 2)
+  const view = groups(events, "all", "", ["1"])
+  assert.equal(view[0].items.length, 3)
+  assert.equal(view[2].key, "1")
+  assert.equal(view[4].key, "3")
 })

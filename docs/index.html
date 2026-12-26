@@ -120,7 +120,19 @@
     .tools button, .row-actions button { font-size: 11px; }
     .list { margin-top: 6px; height: 423px; overflow: auto; scrollbar-color: var(--line) transparent; border-radius: 4px; }
     .desktop { min-height: 710px; }
-    .panel[data-full="true"] .list { height: 565px; }
+    .desktop { height: max(710px, calc(100dvh - 52px)); }
+    .panel[data-full="true"] { height: calc(100% - 52px); }
+    .panel[data-full="true"] .list { flex: 1; min-height: 0; }
+    .panel[data-empty="true"]:not([data-full="true"]) { min-height: 230px; }
+    .panel[data-empty="true"] .list { height: auto; margin: auto; text-align: center; }
+    .panel[data-settings="true"] > :not(.preferences) { display:none; }
+    .preferences { overflow:auto; }
+    .preferences .control { margin: 3px; }
+    .entry.stack { box-shadow: 0 5px 0 -3px var(--blue); margin-bottom: 8px; }
+    .entry[data-critical="true"] { border-inline-start: 3px solid var(--warning); }
+    .entry[data-critical="true"] .app-icon { color:var(--warning); }
+    #arrivals { align-self:center; color:var(--blue); }
+    .controls { flex-wrap:wrap; }
     .height-option { display: flex; justify-content: space-between; padding: 10px 4px; }
     .tools .icons { margin-inline-start: auto; }
     .tools .icons button { padding-inline: 6px; }
@@ -177,7 +189,8 @@
 </head>
 <body>
   <main>
-    <div class="controls" role="group" aria-label="Theme der Vorschau">
+    <div class="controls" role="group" aria-label="Vorschau">
+      <button type="button" id="incoming">+ Testmeldung</button>
       <button type="button" data-theme-button="dark" aria-pressed="true">Dunkel</button>
       <button type="button" data-theme-button="light" aria-pressed="false">Hell</button>
     </div>
@@ -206,7 +219,7 @@
           <div class="filters" role="group" aria-label="Meldungen filtern">
             <button type="button" class="control" data-filter="all" aria-pressed="false">Alle</button>
             <button type="button" class="control" data-filter="unread" aria-pressed="true">Ungelesen</button>
-            <button type="button" class="control" data-filter="active" aria-pressed="false">Aktiv</button>
+            <button type="button" class="control" data-filter="active" aria-pressed="false" aria-label="Aktive Meldungen" title="Aktive Meldungen (Strg+3)">☰</button>
           </div>
           <div class="icons">
             <button type="button" class="control" data-sort="time" aria-pressed="true" title="Nach Zeit sortieren">Zeit</button>
@@ -222,10 +235,24 @@
             <button type="button" class="control" id="settings" aria-label="Einstellungen" aria-expanded="false" title="Einstellungen">⚙</button>
           </div>
         </div>
-        <label class="height-option" hidden>Volle Bildschirmhöhe<input type="checkbox" id="height"></label>
+        <section class="preferences" hidden>
+          <button class="control" id="back">← Zurück</button> Einstellungen
+          <label class="height-option">Volle Bildschirmhöhe<input type="checkbox" id="height"></label>
+          <h3>Lokales Textarchiv</h3>
+          <p>Die Demo verwendet Beispieldaten. Archiv und Einstellungen gelten bis zum Neuladen.</p>
+          <button class="control" id="enable">Aktivieren</button>
+          <div id="options" hidden>
+            <p>Aufbewahrung in Tagen</p><div id="days"></div>
+            <p>Maximale Anzahl</p><div id="limit"></div>
+            <p><button class="control" id="clear">Archiv löschen</button>
+            <button class="control" id="disable">Abschalten und löschen</button></p>
+          </div>
+          <p role="status" id="archiveStatus"></p>
+        </section>
         <label class="search" hidden>
           <input type="search" id="search" aria-label="Meldungen durchsuchen" placeholder="Meldungen durchsuchen" maxlength="160">
         </label>
+        <button class="control" id="arrivals" hidden></button>
         <div class="list" id="list" role="region" aria-label="Meldungsliste" tabindex="0"></div>
         <footer class="status">
           <span id="feedback" aria-live="polite"></span>
@@ -243,6 +270,8 @@
       { id: 'disk', section: 'active', app: 'System', icon: '!', subject: 'Wenig Speicherplatz', body: 'Auf dem Systemlaufwerk sind noch 780 MB frei.', time: '11:40', unread: true, critical: true },
       { id: 'shot', section: 'history', app: 'omasnap', icon: '▧', subject: 'Screenshot gespeichert und kopiert', body: '768 × 992', time: '10:36', unread: true },
       { id: 'mail-one', section: 'history', app: 'Mail', icon: '✉', subject: 'Entwurf für die nächste Woche', body: 'Mara hat die neue Fassung zur Durchsicht geschickt.', time: '11:21', unread: true },
+      { id: 'mail-extra', section: 'history', app: 'Mail', icon: '✉', subject: 'Anhang zur Planung', body: 'Hier ist die Übersicht für nächsten Montag.', time: '11:14', unread: true },
+      { id: 'read-example', section: 'history', app: 'Notizen', icon: '▤', subject: 'Einkaufsliste', body: 'Brot und Milch', time: '09:45', unread: false },
       { id: 'mail-two', section: 'history', app: 'Mail', icon: '✉', subject: 'Termin bestätigt', body: 'Der Besprechungsraum ist für Montag reserviert.', time: '11:03', unread: true },
       { id: 'mail-three', section: 'history', app: 'Mail', icon: '✉', subject: 'Protokoll vom Freitag', body: 'Die Aufgaben aus dem letzten Treffen sind im Protokoll erfasst.', time: '10:44', unread: true },
       { id: 'calendar', section: 'history', app: 'Kalender', icon: '▦', subject: 'Wochenplanung', body: 'Dein Montagstermin beginnt um 9:30 Uhr.', time: '10:58', unread: true }
@@ -254,14 +283,19 @@
     const bell = document.getElementById('bell');
     const search = document.getElementById('search');
     const find = document.getElementById('find');
+    let savedFilter;
     function showSearch(open) {
+      if (open && search.parentElement.hidden) {
+        savedFilter = filter;
+        selectFilter('all');
+      }
       search.parentElement.hidden = !open;
       find.setAttribute('aria-expanded', open);
       find.textContent = open ? '×' : '';
       if (open) search.focus();
       else {
         search.value = '';
-        render();
+        selectFilter(savedFilter);
         (buttons.get(selected) || list).focus();
       }
     }
@@ -278,13 +312,48 @@
     let sortMode = 'time';
     const settings = document.getElementById('settings');
     const heightSwitch = document.getElementById('height');
+    const preferences = document.querySelector('.preferences');
+    const archive = {days:7, limit:500, copies:[]};
+    const options = document.getElementById('options');
+    const enable = document.getElementById('enable');
+    const archiveStatus = document.getElementById('archiveStatus');
+    function updateArchive() {
+      archive.copies = archive.copies.filter(item => Date.now()-item.at < archive.days*86400000).slice(0,archive.limit);
+      archiveStatus.textContent = options.hidden ? '' : archive.copies.length + ' gespeicherte Testmeldungen';
+    }
+    enable.onclick = () => { options.hidden = false; enable.hidden = true; updateArchive(); };
+    for (const id of ['clear','disable']) {
+      document.getElementById(id).onclick = () => {
+        if (!window.confirm('Kopien wirklich löschen?')) return;
+        archive.copies = [];
+        options.hidden = id === 'disable';
+        enable.hidden = !options.hidden;
+        updateArchive();
+      };
+    }
+    for (const [key, values] of Object.entries({days:[1,3,7,14,30],limit:[50,100,250,500]})) {
+      const container = document.getElementById(key);
+      for (const value of values) {
+        const option = make('button','control',value);
+        option.setAttribute('aria-pressed', value === archive[key]);
+        option.onclick = () => {
+          if (value < archive[key] && !window.confirm('Ältere Archivkopien können gelöscht werden. Übernehmen?')) return;
+          archive[key] = value;
+          for (const child of container.children) child.setAttribute('aria-pressed',child===option);
+          updateArchive();
+        };
+        container.append(option);
+      }
+    }
+    document.getElementById('back').onclick = () => showSettings(false);
     function showSettings(open) {
-      heightSwitch.parentElement.hidden = !open;
+      panel.dataset.settings = open;
+      preferences.hidden = !open;
       settings.setAttribute('aria-expanded', open);
       if (open) heightSwitch.focus();
       else settings.focus();
     }
-    settings.addEventListener('click', () => showSettings(heightSwitch.parentElement.hidden));
+    settings.addEventListener('click', () => showSettings(preferences.hidden));
     heightSwitch.addEventListener('change', () => { panel.dataset.full = heightSwitch.checked; });
     function selectSort(value) {
       sortMode = value;
@@ -355,7 +424,7 @@
     }
 
     function hide(items) {
-      lastHidden = items.map(item => item.id);
+      lastHidden = [...new Set(lastHidden.concat(items.map(item => item.id)))];
       lastHidden.forEach(id => hiddenIds.add(id));
       clearTimeout(undoTimer);
       undoTimer = setTimeout(() => {
@@ -363,7 +432,7 @@
         const returnFocus = document.activeElement === undo;
         render();
         if (returnFocus) hideAll.disabled ? list.focus() : hideAll.focus();
-      }, 12000);
+      }, 10000);
       render();
     }
 
@@ -376,6 +445,11 @@
       const dismiss = make('button', 'control', 'Ausblenden' + count);
       dismiss.addEventListener('click', () => hide(items));
       if (!read.disabled) actions.append(read);
+      else if (items.length === 1) {
+        const unread = make('button','control','Als ungelesen');
+        unread.onclick = () => { items[0].unread = true; render(items[0].id); };
+        actions.append(unread);
+      }
       if (items.length === 1 && items[0].id === 'shot') {
         const copy = make('button', 'control copy-image', 'Bild kopieren');
         copy.title = 'Bild kopieren (Strg+C)';
@@ -416,9 +490,11 @@
       const unread = items.filter(item => item.unread);
       const top = sortMode === 'apps' && unread.length ? unread[0] : items[0];
       const key = grouped ? 'group-' + items[items.length - 1].id : top.id;
+      if (grouped && items.some(item => expanded.has(item.id))) expanded.add(key);
       const isExpanded = expanded.has(key);
       const entry = make('div', 'entry');
       entry.dataset.critical = Boolean(top.critical);
+      entry.classList.toggle('stack', grouped && !isExpanded);
 
       const button = make('button', 'item');
       button.type = 'button';
@@ -437,6 +513,7 @@
         } else expanded.add(key);
         if (!grouped && !isExpanded) top.unread = false;
         render(key);
+        if (!isExpanded) buttons.get(key)?.parentElement.scrollIntoView({block:'nearest'});
       }
       chevron.addEventListener('click', toggleDetails);
       const hasTarget = !grouped && ['Mail', 'Kalender'].includes(top.app);
@@ -463,17 +540,18 @@
       const main = make('span', 'item-main');
       const app = make('span', 'app');
       entry.dataset.unread = unread.length > 0;
-      app.append(top.app);
-      if (top.section === 'active' && filter !== 'active' && (sortMode === 'time' || search.value.trim())) app.append(' · Aktiv');
-      if (unread.length) {
-        const label = grouped ? (unread.length === items.length ? unread.length + ' neu' : unread.length + ' von ' + items.length + ' neu') : 'Neu';
+      app.append(top.app + (hasTarget ? " ↗" : ""));
+      const active = items.filter(item => item.section === 'active').length;
+      if (active && filter !== 'active' && (sortMode === 'time' || search.value.trim())) app.append(grouped ? ' · ' + active + ' aktiv' : ' · Aktiv');
+      if (grouped && unread.length) {
+        const label = unread.length === items.length ? unread.length + ' neu' : unread.length + ' von ' + items.length + ' neu';
         app.append(make('span', 'unread-symbol', label));
       }
       main.append(app);
       if (!grouped || !isExpanded) main.append(make('span', 'subject', top.subject));
       if (!isExpanded) main.append(make('span', 'excerpt', top.body));
       const meta = make('span', 'metadata');
-      const time = make('span', '', items[0].time);
+      const time = make('span', '', top.time);
       if (sortMode === 'time' || search.value.trim()) {
         time.dataset.time = items[0].time;
         time.title = grouped ? items[items.length - 1].time + '–' + items[0].time : items[0].time;
@@ -499,12 +577,40 @@
           image.src = 'example.png';
           details.append(image);
         }
-        details.append(makeActions(items));
+        if (!grouped || items.length !== getMatches().length) details.append(makeActions(items));
         entry.append(details);
       }
       return entry;
     }
 
+    const arrivals = document.getElementById('arrivals');
+    let added = 0;
+    const minuteOf = item => Number(item.time.slice(0,2))*60 + Number(item.time.slice(3));
+    arrivals.onclick = () => {
+      added = 0;
+      arrivals.hidden = true;
+      list.scrollTop = 0;
+      buttons.values().next().value?.focus();
+    };
+    document.getElementById('incoming').onclick = () => {
+      const anchor = [...buttons.values()].find(b => b.getBoundingClientRect().bottom > list.getBoundingClientRect().top);
+      const y = anchor?.getBoundingClientRect().top;
+      const follow = !list.scrollTop && !expanded.size;
+      const item = {id:'sample-'+examples.length, app:'Mail', section:'history', icon:'✉', subject:'Neue Testmeldung', body:'Eine weitere Nachricht ist eingetroffen.', time:document.getElementById('clock').textContent.slice(-5), unread:true};
+      examples.unshift(item);
+      if (!options.hidden) {
+        archive.copies.unshift({at:Date.now(),text:item.body});
+        updateArchive();
+      }
+      render();
+      if (follow) list.scrollTop = 0;
+      else if (anchor && getMatches().includes(item)) {
+        arrivals.hidden = false;
+        arrivals.textContent = '↑ ' + (++added) + ' neu';
+        const replacement = buttons.get(anchor.dataset.key);
+        if (replacement) list.scrollTop += replacement.getBoundingClientRect().top - y;
+      }
+    };
     function render(focusKey) {
       const listHadFocus = list.contains(document.activeElement);
       const oldTop = list.scrollTop;
@@ -526,20 +632,27 @@
         const stacks = [];
         for (const item of items) {
           const prior = byApp ? stacks.find(stack => stack[0].app === item.app && !stack[0].critical) : stacks.at(-1);
-          if (!query && !item.critical && prior && !prior[0].critical && prior[0].app === item.app) prior.push(item);
+          if (!query && !item.critical && prior && !prior[0].critical && prior[0].app === item.app && (byApp || minuteOf(prior[0])-minuteOf(item)<=30)) prior.push(item);
           else stacks.push([item]);
         }
-        for (const stack of stacks) list.append(row(stack, stack.length > 1));
+        for (const stack of stacks) {
+          if (stack.length >= (byApp ? 2 : 3)) list.append(row(stack,true));
+          else stack.forEach(item => list.append(row([item])));
+        }
       }
       if (!matches.length) {
         const caughtUp = filter === 'unread' && !search.value.trim();
-        list.append(make('p', 'empty', caughtUp ? 'Keine ungelesenen Meldungen' : 'Keine passenden Meldungen.'));
+        list.append(make('p', 'empty', caughtUp ? 'Alles gelesen' : 'Keine passenden Meldungen.'));
         if (caughtUp && examples.some(item => !hiddenIds.has(item.id))) {
           const showAll = make('button', 'control', 'Alle Meldungen anzeigen');
           showAll.addEventListener('click', () => selectFilter('all'));
           list.append(showAll);
         }
       }
+      panel.dataset.empty = !matches.length && !query && filter === 'unread' && preferences.hidden;
+      panel.querySelector('.status').hidden = !matches.length && !lastHidden.length;
+      panel.querySelector('.actions').hidden = !!lastHidden.length || (matches.length===1 && expanded.has(matches[0].id));
+      undo.textContent = 'Rückgängig (' + lastHidden.length + ')';
       list.scrollTop = oldTop;
       readAll.textContent = 'Als gelesen (' + matches.filter(item => item.unread).length + ')';
       hideAll.textContent = 'Ausblenden (' + matches.length + ')';
@@ -563,7 +676,11 @@
       });
     });
     function selectFilter(value) {
+      arrivals.hidden = true;
+      added = 0;
+      list.scrollTop = 0;
       filter = value;
+      document.querySelector('[data-filter="active"]').textContent = filter === 'active' ? 'Aktiv' : '☰';
       expanded.clear();
       document.querySelectorAll('[data-filter]').forEach(choice => choice.setAttribute('aria-pressed', choice.dataset.filter === value));
       render();
@@ -594,12 +711,20 @@
     desktop.addEventListener('keydown', event => {
       if (panel.hidden) return;
       const ctrl = event.ctrlKey || event.metaKey;
+      if (!preferences.hidden && event.key !== 'Escape' && !(ctrl && event.key === ',')) return;
+      if (event.target !== search && ['Home','End','PageUp','PageDown'].includes(event.key)) {
+        event.preventDefault();
+        if (event.key === 'Home') arrivals.click();
+        else if (event.key === 'End') { [...buttons.values()].at(-1)?.focus(); list.scrollTop = list.scrollHeight; }
+        else list.scrollBy(0, list.clientHeight * (event.key === 'PageUp' ? -0.85 : 0.85));
+        return;
+      }
       if (ctrl && event.key.toLowerCase() === 'c' && event.target.dataset.key === 'shot' && event.target.getAttribute('aria-expanded') === 'true') {
         event.preventDefault();
         event.target.parentElement.querySelector('.copy-image').click();
       } else if (ctrl && event.key === ',') {
         event.preventDefault();
-        showSettings(heightSwitch.parentElement.hidden);
+        showSettings(preferences.hidden);
       } else if (ctrl && event.key.toLowerCase() === 'g' && !search.value.trim()) {
         event.preventDefault();
         selectSort(sortMode === 'time' ? 'apps' : 'time');
@@ -608,7 +733,7 @@
         selectFilter(['all', 'unread', 'active'][Number(event.key) - 1]);
       } else if (event.key === 'Escape') {
         event.preventDefault();
-        if (!heightSwitch.parentElement.hidden) {
+        if (!preferences.hidden) {
           showSettings(false);
         } else if (!search.parentElement.hidden) {
           showSearch(false);

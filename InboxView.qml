@@ -22,6 +22,7 @@ Rectangle {
   onFilterChanged: resetPosition()
   onSortModeChanged: resetPosition()
   function resetPosition() {
+    arrivals = 0
     expanded = []
     selectedKey = ""
     if (list) {
@@ -55,14 +56,25 @@ Rectangle {
   }
   property bool settingsOpen: false
   property bool searching: false
+  property string previousFilter: "unread"
+  property int arrivals: 0
+  property var knownKeys: null
+  property var pending: null
+  readonly property bool compact: !settingsOpen && !searching && filter === "unread" && !lines.length && !!stateData && !stateData.error
+  readonly property var windows: Hyprland.toplevels.values.map(w => w.lastIpcObject).filter(w => w && /^0x[0-9a-f]+$/i.test(w.address))
+  function targetFor(row) {
+    return row.screenshot || row.app.toLowerCase() === "omasnap" ? null : Model.windowFor(row, windows)
+  }
   readonly property int unreadCount: rows.filter(row => row.unread).length
   function toggleSearch() {
     searching = !searching
     if (searching) {
-      settingsOpen = false
+      previousFilter = filter
+      filter = "all"
       search.forceActiveFocus()
     } else {
       search.clear()
+      filter = previousFilter
       list.forceActiveFocus()
     }
   }
@@ -79,9 +91,10 @@ Rectangle {
   function number(value) { return Commons.I18n.formatNumber(value) }
   function count(key, n) { return strings.tn(key, n).arg(number(n)) }
   function send(action, items) {
-    service.send({action, keys: items.map(item => action === "hide" ? item.token : item.key)})
+    service.send({action, keys: items.map(item => item.key)})
   }
   function resetView() {
+    arrivals = 0
     now = Date.now() / 1000
     searching = false
     search.clear()
@@ -101,16 +114,18 @@ Rectangle {
     list.positionViewAtIndex(list.currentIndex, ListView.Contain)
   }
   function revealSelected(key) {
-    if (selectedKey === key && expanded.includes(key))
-      list.positionViewAtIndex(list.currentIndex, ListView.Contain)
+    if (selectedKey !== key || !expanded.includes(key)) return
+    list.forceLayout()
+    const item = list.itemAtIndex(list.currentIndex)
+    if (item && item.height > list.height) list.positionViewAtIndex(list.currentIndex, ListView.Beginning)
+    else list.positionViewAtIndex(list.currentIndex, ListView.Contain)
   }
   function activate(index) {
     const line = lines[index]
     if (!line) return
     const row = line.row
     if (line.items.length === 1 && !row.screenshot && row.app.toLowerCase() !== "omasnap") {
-      const windows = Hyprland.toplevels.values.map(w => w.lastIpcObject).filter(w => w && /^0x[0-9a-f]+$/i.test(w.address))
-      const target = Model.windowFor(row, windows)
+      const target = targetFor(row)
       if (target) {
         if (row.unread) send("read", line.items)
         const address = target.address
@@ -126,13 +141,14 @@ Rectangle {
     const line = lines[index]
     selectedKey = line.key
     list.forceActiveFocus()
-    const open = expanded.includes(line.key)
+    const open = line.open || expanded.includes(line.key)
     revealScreenshot = !open && line.items.length === 1 && line.row.screenshot ? line.key : ""
     if (open) {
       const closing = new Set(line.items.map(item => item.key))
       closing.add(line.key)
       expanded = expanded.filter(key => !closing.has(key))
     } else expanded = expanded.concat(line.key)
+    if (!open) Qt.callLater(view.revealSelected, line.key)
     if (!open && line.items.length === 1 && line.row.unread) send("read", line.items)
   }
   function glyph(row) {
@@ -152,6 +168,17 @@ Rectangle {
     // Capture the header before Qt discards the old delegates. A read receipt
     // or a new message can replace the model again just after a click.
     const previous = list.model || []
+    // Compare the unfiltered data, so switching filters cannot fake arrivals.
+    const follow = list.atYBeginning && !expanded.length
+    let incoming = 0
+    for (const line of lines) {
+      if (line.child || !knownKeys) continue
+      for (const row of line.items) {
+        if (!knownKeys.has(row.key)) incoming++
+      }
+    }
+    knownKeys = new Set(rows.map(row => row.key))
+    if (incoming && !follow && !byApp && !searching && !stateData?.undo) arrivals += incoming
     let anchor = previous.findIndex(line => line.key === selectedKey)
     let item = list.itemAtIndex(anchor)
     if (!item || item.y + item.height <= list.contentY || item.y >= list.contentY + list.height) {
@@ -168,13 +195,20 @@ Rectangle {
       const keys = new Set(old.items.map(entry => entry.key))
       return lines.findIndex(line => line.items.some(entry => keys.has(entry.key)))
     }
-    const target = item ? locate(previous[anchor].key) : -1
+    let target = item ? locate(previous[anchor].key) : -1
+    if (target < 0 && item && lines.length) target = Math.min(anchor, lines.length - 1)
     const selected = locate(selectedKey)
     list.model = lines
     list.forceLayout()
-    if (!lines.length) return
-    list.currentIndex = Math.max(0, selected)
+    if (!lines.length) { arrivals = 0; return }
+    list.currentIndex = selected >= 0 ? selected : Math.max(0, target)
     selectedKey = lines[list.currentIndex].key
+    if (follow && incoming && !byApp) {
+      choose(0)
+      list.positionViewAtBeginning()
+      arrivals = 0
+      return
+    }
     if (target < 0) {
       list.positionViewAtBeginning()
       return
@@ -190,16 +224,18 @@ Rectangle {
     confirm = ""
     settingsOpen = !settingsOpen
     if (settingsOpen) heightSwitch.forceActiveFocus()
+    else if (searching) search.forceActiveFocus()
     else list.forceActiveFocus()
   }
   function navigateStack(key) {
     let index = list.currentIndex
     const line = lines[index]
     if (!line) return
+    const open = line.open || expanded.includes(line.key)
     if (key === Qt.Key_Right) {
-      if (!expanded.includes(line.key)) toggleDetails(index)
+      if (!open) toggleDetails(index)
       else if (line.items.length > 1) choose(index + 1)
-    } else if (expanded.includes(line.key)) {
+    } else if (open) {
       toggleDetails(index)
     } else if (line.child) {
       while (index > 0 && lines[index].child) index--
@@ -210,7 +246,7 @@ Rectangle {
     const key = Util.readingKey(event)
     const ctrl = event.modifiers & Qt.ControlModifier
     if (event.key === Qt.Key_Escape) {
-      if (confirm) confirm = ""
+      if (confirm) { confirm = ""; heightSwitch.forceActiveFocus() }
       else if (settingsOpen) toggleSettings()
       else if (searching) toggleSearch()
       else dismiss()
@@ -219,21 +255,36 @@ Rectangle {
       service.send({action: "copyScreenshot", key: lines[list.currentIndex].key})
     } else if (ctrl && key === Qt.Key_Comma) {
       toggleSettings()
+    } else if (settingsOpen) return
+    else if (!search.activeFocus && [Qt.Key_Home, Qt.Key_End, Qt.Key_PageUp, Qt.Key_PageDown].includes(key)) {
+      list.forceActiveFocus()
+      if (key === Qt.Key_Home || key === Qt.Key_End) {
+        choose(key === Qt.Key_Home ? 0 : lines.length - 1)
+        if (key === Qt.Key_Home) { list.positionViewAtBeginning(); arrivals = 0 }
+        else list.positionViewAtEnd()
+      } else {
+        const amount = list.height * (key === Qt.Key_PageUp ? -0.85 : 0.85)
+        list.contentY = Math.max(list.originY, Math.min(list.originY + list.contentHeight - list.height, list.contentY + amount))
+        const index = list.indexAt(1, list.contentY + list.spacing + 1)
+        if (index >= 0) {
+          list.currentIndex = index
+          selectedKey = lines[index].key
+        }
+      }
     } else if (ctrl && key === Qt.Key_G && !search.text.trim()) {
       sortMode = byApp ? "time" : "apps"
     } else if (ctrl && key >= Qt.Key_1 && key <= Qt.Key_3) {
       filter = ["all", "unread", "active"][key - Qt.Key_1]
     } else if (ctrl && key === Qt.Key_F) {
-      settingsOpen = false
       if (!searching) toggleSearch()
       else search.forceActiveFocus()
-    } else if (!settingsOpen && !search.activeFocus && (key === Qt.Key_Left || key === Qt.Key_Right)) {
+    } else if (!search.activeFocus && (key === Qt.Key_Left || key === Qt.Key_Right)) {
       list.forceActiveFocus()
       navigateStack(key)
-    } else if (!settingsOpen && (event.key === Qt.Key_Down || event.key === Qt.Key_Up)) {
+    } else if (event.key === Qt.Key_Down || event.key === Qt.Key_Up) {
       list.forceActiveFocus()
       choose(list.currentIndex + (event.key === Qt.Key_Down ? 1 : -1))
-    } else if (!settingsOpen && (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)) {
+    } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
       activate(list.currentIndex)
     } else return
     event.accepted = true
@@ -258,6 +309,7 @@ Rectangle {
   }
   component Actions: Flow {
     required property var items
+    property bool single: false
     property string screenshotKey: ""
     readonly property var unreadItems: items.filter(item => item.unread)
     // A wrapped Flow reports the width of its widest row. Measure both
@@ -280,6 +332,11 @@ Rectangle {
       onClicked: view.service.send({action: "copyScreenshot", key: parent.screenshotKey})
     }
     Action {
+      visible: parent.single && !parent.unreadItems.length
+      text: view.strings.t("markUnread")
+      onClicked: view.send("unread", parent.items)
+    }
+    Action {
       id: hideButton
       text: parent.items.length === 1 ? view.strings.t("hideOne")
         : view.strings.t("hide").arg(view.number(parent.items.length))
@@ -291,6 +348,7 @@ Rectangle {
     anchors.fill: parent
     spacing: view.gap
     Flow {
+      visible: !view.settingsOpen
       Layout.fillWidth: true
       spacing: view.gap
       Row {
@@ -300,7 +358,10 @@ Rectangle {
           Tool {
             required property string modelData
             selected: view.filter === modelData
-            text: modelData === "unread" && view.unreadCount
+            readonly property bool activeFilter: modelData === "active"
+            iconText: activeFilter ? "󰈶" : ""
+            tooltipText: activeFilter ? view.strings.t("activeHint") : ""
+            text: activeFilter && !selected ? "" : modelData === "unread" && view.unreadCount
               ? view.strings.t("unreadTab").arg(view.number(view.unreadCount))
               : view.strings.t(modelData)
             onClicked: view.filter = modelData
@@ -355,6 +416,10 @@ Rectangle {
       visible: view.settingsOpen
       Layout.fillWidth: true
       spacing: view.gap
+      RowLayout {
+        Tool { text: "← " + view.strings.t("back"); onClicked: view.toggleSettings() }
+        Label { text: view.strings.t("settings"); font.bold: true }
+      }
       Toggle {
         id: heightSwitch
         Layout.fillWidth: true
@@ -366,60 +431,82 @@ Rectangle {
       }
       Label { text: view.strings.t("archive"); font.bold: true }
       Label { Layout.fillWidth: true; wrapMode: Text.Wrap; text: view.strings.t("privacy") }
-      Flow {
-        Layout.fillWidth: true
-        spacing: view.gap
-        visible: !!view.stateData && !view.confirm
-        Action {
-          visible: !view.stateData?.enabled
-          text: view.strings.t("enable")
-          onClicked: view.service.send({action: "enable"})
-        }
-        Action {
-          visible: !!view.stateData?.enabled
-          text: view.count("days", view.stateData?.days || 7)
-          onClicked: {
-            const values = [1, 3, 7, 14, 30]
-            view.service.send({action: "settings", days: values[(values.indexOf(view.stateData.days) + 1) % values.length]})
+      Action {
+        visible: !!view.stateData && !view.stateData.enabled
+        text: view.strings.t("enable")
+        onClicked: view.service.send({action: "enable"})
+      }
+      Repeater {
+        model: ["days", "limit"]
+        Column {
+          id: option
+          required property string modelData
+          readonly property bool days: modelData === "days"
+          visible: !!view.stateData?.enabled && !view.confirm
+          Layout.fillWidth: true
+          spacing: view.gap
+          Label { text: view.strings.t(option.days ? "retention" : "maximum") }
+          Flow {
+            width: parent.width
+            spacing: view.gap
+            Repeater {
+              model: option.days ? [1,3,7,14,30] : [50,100,250,500]
+              Tool {
+                required property int modelData
+                text: view.number(modelData)
+                selected: view.stateData?.[option.modelData] === modelData
+                onClicked: {
+                  const request = {action:"settings", [option.modelData]: modelData}
+                  if (modelData < view.stateData[option.modelData]) {
+                    view.pending = request
+                    view.confirm = "settings"
+                    cancel.forceActiveFocus()
+                  } else view.service.send(request)
+                }
+              }
+            }
           }
-        }
-        Action {
-          visible: !!view.stateData?.enabled
-          text: view.strings.t("limit").arg(view.number(view.stateData?.limit || 500))
-          onClicked: {
-            const values = [50, 100, 250, 500]
-            view.service.send({action: "settings", limit: values[(values.indexOf(view.stateData.limit) + 1) % values.length]})
-          }
-        }
-        Action {
-          visible: !!view.stateData?.enabled
-          text: view.strings.t("clear")
-          onClicked: view.confirm = "clear"
-        }
-        Action {
-          visible: !!view.stateData?.enabled
-          text: view.strings.t("disable")
-          onClicked: view.confirm = "disable"
         }
       }
       Flow {
         Layout.fillWidth: true
+        spacing: view.gap
+        visible: !!view.stateData?.enabled && !view.confirm
+        Repeater {
+          model: ["clear", "disable"]
+          Action {
+            required property string modelData
+            text: view.strings.t(modelData)
+            onClicked: { view.confirm = modelData; cancel.forceActiveFocus() }
+          }
+        }
+      }
+      Label {
+        Layout.fillWidth: true
+        wrapMode: Text.Wrap
+        visible: !!view.confirm
+        text: view.confirm === "settings" ? view.strings.t("reduce").arg(view.pending?.days
+          ? view.count("days", view.pending.days) : view.strings.t("limit").arg(view.number(view.pending?.limit || 0)))
+          : view.strings.t("confirm")
+      }
+      Row {
         spacing: view.gap
         visible: !!view.confirm
-        Label { text: view.strings.t("confirm") }
-        Action { text: view.strings.t("cancel"); onClicked: view.confirm = "" }
+        Action { id: cancel; text: view.strings.t("cancel"); onClicked: {view.confirm = ""; heightSwitch.forceActiveFocus()} }
         Action {
-          text: view.strings.t("yes")
+          text: view.strings.t(view.confirm === "settings" ? "apply" : "yes")
           onClicked: {
-            view.service.send({action: view.confirm})
+            view.service.send(view.confirm === "settings" ? Object.assign({}, view.pending, {confirmed:true}) : {action:view.confirm})
             view.confirm = ""
+            heightSwitch.forceActiveFocus()
           }
         }
       }
+      Item { Layout.fillHeight: true }
     }
     TextField {
       id: search
-      visible: view.searching
+      visible: view.searching && !view.settingsOpen
       Layout.fillWidth: true
       foreground: view.ink
       placeholderText: view.strings.t("search")
@@ -427,7 +514,15 @@ Rectangle {
       maximumLength: 160
       activeFocusOnTab: true
     }
+    Tool {
+      visible: view.arrivals > 0 && !view.settingsOpen && !!view.lines.length
+      Layout.alignment: Qt.AlignHCenter
+      text: "↑ " + view.strings.t("allNew").arg(view.number(view.arrivals))
+      onClicked: { view.choose(0); list.positionViewAtBeginning(); view.arrivals = 0; list.forceActiveFocus() }
+    }
     ListView {
+      visible: !view.settingsOpen
+      onMovementEnded: if (atYBeginning) view.arrivals = 0
       id: list
       Layout.fillWidth: true
       Layout.fillHeight: true
@@ -442,6 +537,13 @@ Rectangle {
         visible: !list.count && !!view.stateData && !view.stateData.error
         spacing: view.gap
         readonly property bool caughtUp: view.filter === "unread" && !search.text.trim()
+        Label {
+          anchors.horizontalCenter: parent.horizontalCenter
+          visible: parent.caughtUp
+          font.pixelSize: Style.font.icon * 1.6
+          opacity: 0.6
+          text: "󰂚"
+        }
         Label {
           anchors.horizontalCenter: parent.horizontalCenter
           text: view.strings.t(parent.caughtUp ? "caughtUp" : "empty")
@@ -463,7 +565,9 @@ Rectangle {
         readonly property var row: modelData.row
         readonly property bool unread: modelData.unread > 0
         readonly property bool group: modelData.items.length > 1
-        readonly property bool showing: view.expanded.includes(modelData.key)
+        readonly property bool showing: !!modelData.open || view.expanded.includes(modelData.key)
+        readonly property int activeCount: modelData.items.filter(item => item.active).length
+        readonly property bool actionable: !group && !!view.targetFor(row)
         width: list.width
         spacing: view.gap
         Label {
@@ -486,14 +590,23 @@ Rectangle {
             : Style.controlFill(focused, hot, view.ink, Commons.Color.accent)
           borderSpec: Border.controlSpec(focused ? "focus" : hot ? "hover-cursor" : "normal", view.ink, Commons.Color.accent)
           Rectangle {
-            visible: line.unread
+            visible: line.unread || line.row.urgency === 2
             anchors.left: parent.left
             anchors.leftMargin: parent.borderLeft
             anchors.verticalCenter: parent.verticalCenter
             width: Style.space(3)
             height: parent.height - 2 * view.gap
             radius: Math.min(width / 2, Style.cornerRadius)
-            color: Commons.Color.accent
+            color: line.row.urgency === 2 ? Commons.Color.urgent : Commons.Color.accent
+          }
+          Rectangle {
+            visible: line.group && !line.showing
+            anchors.top: parent.bottom
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: parent.width - 2 * view.gap
+            height: Style.space(2)
+            color: line.unread ? Commons.Color.accent : view.ink
+            opacity: 0.55
           }
           MouseArea {
             id: mouse
@@ -511,23 +624,23 @@ Rectangle {
             RowLayout {
               width: parent.width
               Label {
+                color: line.row.urgency === 2 ? Commons.Color.urgent : view.ink
                 text: view.glyph(line.row)
                 font.pixelSize: Style.font.icon
               }
               Label {
                 Layout.fillWidth: true
-                text: line.row.source || line.row.app || view.strings.t("title")
+                text: (line.row.source || line.row.app || view.strings.t("title")) + (line.actionable ? " ↗" : "")
                 font.bold: line.unread || line.group
               }
               Label {
-                visible: !view.byApp && view.filter !== "active" && line.modelData.items.some(item => item.active)
-                text: view.strings.t("active")
+                visible: !view.byApp && view.filter !== "active" && line.activeCount > 0
+                text: (line.group ? view.number(line.activeCount) + " " : "") + view.strings.t("active")
                 font.pixelSize: Style.font.bodySmall
               }
               Label {
-                visible: line.group || line.unread
-                text: !line.group ? view.strings.t("new")
-                  : line.modelData.unread === line.modelData.items.length
+                visible: line.group
+                text: line.modelData.unread === line.modelData.items.length
                     ? view.strings.t("allNew").arg(view.number(line.modelData.unread))
                     : line.unread ? view.strings.t("newCount").arg(view.number(line.modelData.unread)).arg(view.number(line.modelData.items.length))
                     : view.count("items", line.modelData.items.length)
@@ -536,12 +649,7 @@ Rectangle {
                 font.pixelSize: Style.font.bodySmall
               }
               Label {
-                visible: line.row.urgency === 2
-                text: "! " + view.strings.t("critical")
-                font.bold: true
-              }
-              Label {
-                text: view.timeLabel(line.modelData.items)
+                text: view.timeLabel(view.byApp ? [line.row] : line.modelData.items)
                 font.pixelSize: Style.font.bodySmall
                 opacity: 0.75
               }
@@ -587,7 +695,8 @@ Rectangle {
             }
             Actions {
               width: parent.width
-              visible: line.showing
+              visible: line.showing && (!line.group || line.modelData.items.length !== view.matches.length)
+              single: !line.group
               items: line.modelData.items
               screenshotKey: preview.visible ? line.row.key : ""
             }
@@ -596,6 +705,7 @@ Rectangle {
       }
     }
     RowLayout {
+      visible: !view.settingsOpen && (view.matches.length > 0 || !!view.stateData?.undo)
       Layout.fillWidth: true
       spacing: view.gap
       Label {
@@ -607,14 +717,14 @@ Rectangle {
       }
       Actions {
         items: view.matches
-        visible: items.length > 0 && (!view.stateData?.undo || view.width >= Style.space(400))
+        visible: items.length > 0 && !view.stateData?.undo && !(items.length === 1 && view.expanded.includes(items[0].key))
         Layout.preferredWidth: singleRowWidth
         Layout.maximumWidth: view.width - (undoButton.visible ? undoButton.implicitWidth + view.gap : 0)
       }
       Action {
         id: undoButton
         visible: !!view.stateData?.undo
-        text: view.strings.t("undo")
+        text: view.strings.t("undo") + " (" + (view.stateData?.undo || 0) + ")"
         onClicked: view.service.send({action: "undo"})
       }
     }

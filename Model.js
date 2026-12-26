@@ -51,7 +51,8 @@ function groups(rows, filter, search, opened, mode = "time") {
     const canGroup = !query && (app || source) && row.urgency !== 2
     const bucket = canGroup ? JSON.stringify([byApp && row.active, app, source, day]) : row.key
     let section = byApp ? bySource.get(bucket) : sections[sections.length - 1]
-    if (!section || section.bucket !== bucket) {
+    // Bound the whole run, even when notifications arrive every few minutes.
+    if (!section || section.bucket !== bucket || (!byApp && section.items[0].ts - row.ts > 1800)) {
       section = {bucket, day, row, items: [], unread: 0}
       sections.push(section)
       if (byApp) bySource.set(bucket, section)
@@ -66,11 +67,15 @@ function groups(rows, filter, search, opened, mode = "time") {
   const lines = []
   for (const section of sections) {
     const items = section.items
-    // Prepending another message must not collapse an open run.
-    section.key = items.length === 1 ? section.row.key
-      : byApp ? "app:" + section.bucket : "run:" + items[items.length - 1].key
+    if (items.length < (byApp ? 2 : 3)) {
+      for (const row of items)
+        lines.push({key: row.key, day: section.day, row, items: [row], unread: Number(row.unread)})
+      continue
+    }
+    section.key = byApp ? "app:" + section.bucket : "run:" + items[items.length - 1].key
+    section.open = opened.includes(section.key) || items.some(item => opened.includes(item.key))
     lines.push(section)
-    if (items.length > 1 && opened.includes(section.key)) {
+    if (section.open) {
       for (const row of items)
         lines.push({key: row.key, day: section.day, row, items: [row], unread: Number(row.unread), child: true})
     }

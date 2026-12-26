@@ -143,7 +143,11 @@ class Store:
             state["archive"] = []
             state["since"] = 0 if action == "disable" else now
         if action == "settings":
-            self.settings(request)
+            # A smaller retention window can immediately destroy local copies.
+            if request.get("confirmed") is True or not any(
+                type(request.get(k)) is int and request[k] < state[k] for k in ("days", "limit")
+            ):
+                self.settings(request)
         history = self.native["history"]
         archive = {}
         if state["since"]:
@@ -159,22 +163,26 @@ class Store:
         active = {k: v for k, v in self.native["live"].items() if k not in closed}
         rows = {**active, **closed}
         read = {key for key in state["read"] if isinstance(key, str)}
-        hidden = {key for key in state["hidden"] if isinstance(key, str)}
+        hidden = {key.removeprefix("a:").removeprefix("h:") for key in state["hidden"] if isinstance(key, str)}
         # Keep metadata across a gap between the two independent native writes.
         if len(self.valid) == 2:
             for key in list(read | hidden):
-                if key.removeprefix("a:").removeprefix("h:") in rows:
+                if key in rows:
                     continue
                 self.missing.setdefault(key, now)
                 if now - self.missing[key] > 60:
                     read.discard(key)
                     hidden.discard(key)
                     del self.missing[key]
-            self.missing = {k: t for k, t in self.missing.items() if k.removeprefix("a:").removeprefix("h:") not in rows}
+            self.missing = {k: t for k, t in self.missing.items() if k not in rows}
         if action == "read":
             read.update(request["keys"])
+        if action == "unread":
+            read.difference_update(request["keys"])
         if action == "hide":
-            self.undo = request["keys"]
+            pending = set(self.undo) if now < self.until else set()
+            pending.update(k.removeprefix("a:").removeprefix("h:") for k in request["keys"])
+            self.undo = list(pending)
             self.until = now + 10
             hidden.update(self.undo)
         if action == "undo" and now < self.until:
@@ -185,11 +193,10 @@ class Store:
         self.save()
         visible = []
         for key, row in rows.items():
-            token = ("a:" if key in active else "h:") + key
-            if token not in hidden:
-                visible.append(dict(row, token=token, active=key in active, unread=key not in read))
+            if key not in hidden:
+                visible.append(dict(row, active=key in active, unread=key not in read))
         visible.sort(key=lambda row: (row["active"], row["ts"], row["key"]), reverse=True)
-        return dict(rows=visible, fullHeight=state["fullHeight"], error=len(self.valid) != 2, undo=now < self.until,
+        return dict(rows=visible, fullHeight=state["fullHeight"], error=len(self.valid) != 2, undo=len(self.undo) if now < self.until else 0,
                     enabled=bool(state["since"]), days=state["days"], limit=state["limit"],
                     copies=len(state["archive"]))
 
@@ -235,7 +242,10 @@ def main():
     dnd = ""
     while True:
         now = time.monotonic()
-        if b"\n" not in pending and selector.select(max(0, next_sync - now)):
+        wait = max(0, next_sync - now)
+        if last and last.get("undo"):
+            wait = min(wait, max(0, store.until - time.time()))
+        if b"\n" not in pending and selector.select(wait):
             chunk = os.read(0, 131072)
             if not chunk:
                 return

@@ -82,12 +82,28 @@ class InboxTest(unittest.TestCase):
         self.store.update({})
         self.files([self.old], [dict(row, closed_ts=self.now) for row in (self.old, self.new)])
         rows = self.store.update({})["rows"]
-        self.assertEqual([(r["key"], r["unread"]) for r in rows], [("new", False), ("old", True)])
+        self.assertEqual([(r["key"], r["unread"]) for r in rows], [("new", False)])
         self.assertFalse(any(row["active"] for row in rows))
-        self.assertEqual(rows[1]["body"], self.old["body"])
-        self.assertEqual(len(self.store.update(dict(action="hide", keys=["h:new"]))["rows"]), 1)
+        self.assertEqual(self.store.update(dict(action="unread", keys=["new"]))["rows"][0]["unread"], True)
+        self.assertEqual(len(self.store.update(dict(action="hide", keys=["new"]))["rows"]), 0)
         self.assertEqual(len(self.store.update(dict(action="undo"))["rows"]), 2)
         self.assertNotIn("img", self.store.path.read_text())
+
+    def test_hide_batch_expiry_and_migration(self):
+        self.files([self.old, self.new], [])
+        self.store.state["hidden"] = ["a:old"]
+        self.assertEqual([r["key"] for r in self.store.update({})["rows"]], ["new"])
+        self.store.state["hidden"] = []
+        self.store.update(dict(action="hide", keys=["old"]))
+        self.assertEqual(self.store.update(dict(action="hide", keys=["new"]))["undo"], 2)
+        self.assertEqual(len(self.store.update(dict(action="undo"))["rows"]), 2)
+        self.store.update(dict(action="hide", keys=["old"]))
+        with patch("inbox.time.time", return_value=self.now+12):
+            self.assertEqual(len(self.store.update(dict(action="undo"))["rows"]), 1)
+
+    def test_retention_reduction_requires_confirmation(self):
+        self.assertEqual(self.store.update(dict(action="settings", days=1))["days"], 7)
+        self.assertEqual(self.store.update(dict(action="settings", days=1, confirmed=True))["days"], 1)
 
     def test_archive(self):
         self.store.update(dict(action="enable"))
@@ -101,7 +117,8 @@ class InboxTest(unittest.TestCase):
         self.assertEqual(self.store.path.stat().st_mode & 0o777, 0o600)
         self.store.lock.close()
         self.store = Store(self.root, self.private)
-        self.assertEqual(self.store.update(dict(action="settings", limit=50))["copies"], 50)
+        self.assertEqual(self.store.update(dict(action="settings", limit=50))["copies"], 500)
+        self.assertEqual(self.store.update(dict(action="settings", limit=50, confirmed=True))["copies"], 50)
         with patch("time.time", return_value=self.now + 8 * DAY):
             self.assertEqual(self.store.update({})["copies"], 0)
 
