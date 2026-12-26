@@ -1,0 +1,12 @@
+{
+  "title":"Notifications", "quiet":"Do not disturb", "on":"On", "off":"Off", "unknown":"?",
+  "all":"All", "active":"Active", "history":"History", "unread":"Unread",
+  "search":"Search notifications", "read":"Mark read (%1)", "hide":"Hide (%1)",
+  "undo":"Undo", "critical":"Critical", "empty":"No matching notifications",
+  "error":"Some notifications could not be loaded.", "app":"Show app",
+  "verification":"Verification notification", "redacted":"[redacted]", "settings":"Settings",
+  "archive":"Local text archive", "clear":"Clear archive", "disable":"Disable and delete",
+  "confirm":"Delete local copies?", "yes":"Delete", "cancel":"Cancel",
+  "days":{"one":"%1 day","other":"%1 days"}, "items":{"one":"%1 notification","other":"%1 notifications"},
+  "limit":"Up to %1", "enable":"Enable", "privacy":"Saves newly closed notifications locally as text. Omarchy’s history remains available separately."
+}

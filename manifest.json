@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "io.github.dandiccf.notification-inbox",
+  "name": "Notification Inbox",
+  "version": "0.1.0",
+  "author": "Dandiccf",
+  "description": "Search active and past notifications, track unread messages and manage Do Not Disturb.",
+  "license": "MIT",
+  "homepage": "https://github.com/Dandiccf/omarchy-notification-inbox",
+  "kinds": ["service", "bar-widget"],
+  "entryPoints": {"service": "Service.qml", "barWidget": "Inbox.qml"},
+  "barWidget": {
+    "displayName": "Notification Inbox",
+    "description": "Search notifications and manage Do Not Disturb",
+    "category": "System",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

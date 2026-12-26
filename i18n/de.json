@@ -1,0 +1,12 @@
+{
+  "title":"Benachrichtigungen", "quiet":"Nicht stören", "on":"Ein", "off":"Aus", "unknown":"?",
+  "all":"Alle", "active":"Aktiv", "history":"Verlauf", "unread":"Ungelesen",
+  "search":"Meldungen durchsuchen", "read":"Als gelesen (%1)", "hide":"Ausblenden (%1)",
+  "undo":"Rückgängig", "critical":"Kritisch", "empty":"Keine passenden Meldungen",
+  "error":"Meldungen konnten nicht vollständig geladen werden.", "app":"App anzeigen",
+  "verification":"Bestätigungscode", "redacted":"[ausgeblendet]", "settings":"Einstellungen",
+  "archive":"Lokales Textarchiv", "clear":"Archiv löschen", "disable":"Abschalten und löschen",
+  "confirm":"Kopien wirklich löschen?", "yes":"Löschen", "cancel":"Abbrechen",
+  "days":{"one":"%1 Tag","other":"%1 Tage"}, "items":{"one":"%1 Meldung","other":"%1 Meldungen"},
+  "limit":"Maximal %1", "enable":"Aktivieren", "privacy":"Speichert neu geschlossene Meldungen lokal als Text. Omarchys Verlauf bleibt separat verfügbar."
+}
