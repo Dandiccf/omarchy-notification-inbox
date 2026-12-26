@@ -1,0 +1,72 @@
+#!/bin/bash
+set -eu
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+for item in Commons Ui services; do ln -s "$OMARCHY_PATH/shell/$item" "$work/$item"; done
+cp InboxView.qml Model.js "$work/"
+cp -r i18n "$work/"
+cat > "$work/shell.qml" <<'EOF'
+import QtQuick
+import Quickshell
+import qs.Commons as Commons
+ShellRoot {
+  Commons.Translations { id: stringsForTest; directory: Qt.resolvedUrl("i18n") }
+  QtObject {
+    id: backend
+    property var snapshot: ({dnd:"off", rows: Array.from({length: 100}, (_, i) => ({
+      app: "App " + Math.floor(i / 3), source: "", key: "k" + i, active: false, unread: false,
+      ts: 1700000000 - i, summary: "Test", body: "Body", urgency: 1
+    }))})
+  }
+  FloatingWindow {
+    implicitWidth: 480
+    implicitHeight: 620
+    InboxView {
+      id: view
+      anchors.centerIn: parent
+      width: 448
+      height: 588
+      strings: stringsForTest
+      service: backend
+    }
+  }
+  Timer {
+    property int step: 0
+    property real before: 0
+    property var list
+    interval: 180
+    running: true
+    repeat: true
+    onTriggered: {
+      if (step === 0) {
+        list = view.children[0].children.find(child => child instanceof ListView)
+        list.positionViewAtIndex(17, ListView.Beginning)
+        list.contentY -= 100
+      } else {
+        const index = step >= 3 ? 18 : 17
+        const item = list.itemAtIndex(index)
+        const offset = item ? item.y - list.contentY : -999
+        console.log("step", step, "offset", offset, "rows", list.count)
+        if (step === 1) before = offset
+        else if (Math.abs(offset - before) > 1 || list.count !== [0, 34, 37, 38, 35][step] || item?.modelData.key !== "group:k51") {
+          console.log("SCROLL FAIL")
+          Qt.quit()
+          return
+        }
+        if (step === 2) {
+          const incoming = Object.assign({}, backend.snapshot.rows[0], {app: "New", key: "new"})
+          backend.snapshot = {dnd: "off", rows: [incoming].concat(backend.snapshot.rows)}
+        } else if (step === 4) {
+          console.log("SCROLL PASS")
+          Qt.quit()
+          return
+        } else view.activate(index)
+      }
+      step++
+    }
+  }
+}
+EOF
+output=$(timeout 6 qs -p "$work/shell.qml" 2>&1)
+echo "$output"
+grep -q 'SCROLL PASS' <<<"$output"

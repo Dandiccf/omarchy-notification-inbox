@@ -49,9 +49,9 @@ Rectangle {
   }
   function activate(index) {
     if (!lines[index]) return
-    choose(index)
-    list.forceActiveFocus()
     const line = lines[index]
+    selectedKey = line.key
+    list.forceActiveFocus()
     const open = expanded.includes(line.key)
     expanded = open ? expanded.filter(k => k !== line.key) : expanded.concat(line.key)
     if (!open && line.items.length === 1 && line.row.unread) send("read", line.items)
@@ -70,15 +70,36 @@ Rectangle {
     const windows = ToplevelManager.toplevels.values.filter(w => w.appId && w.appId.toLowerCase() === row.app.toLowerCase())
     return windows.length === 1 ? windows[0] : null
   }
-  onLinesChanged: Qt.callLater(restoreSelection)
-  function restoreSelection() {
-    const index = lines.findIndex(line => line.key === selectedKey)
-    if (index >= 0) {
-      list.currentIndex = index
-      if (list.activeFocus) list.positionViewAtIndex(index, ListView.Contain)
-    } else if (lines.length) {
-      list.currentIndex = 0
-      selectedKey = lines[0].key
+  onLinesChanged: if (list && list.model) syncList()
+  Component.onCompleted: syncList()
+
+  function syncList() {
+    // Capture the header before Qt discards the old delegates. A read receipt
+    // or a new message can replace the model again just after a click.
+    const previous = list.model || []
+    let anchor = previous.findIndex(line => line.key === selectedKey)
+    let item = list.itemAtIndex(anchor)
+    if (!item || item.y + item.height <= list.contentY || item.y >= list.contentY + list.height) {
+      anchor = list.indexAt(1, list.contentY + list.spacing + 1)
+      item = list.itemAtIndex(anchor)
+    }
+    const offset = item ? item.y - list.contentY : 0
+    const target = item ? lines.findIndex(line => line.key === previous[anchor].key) : -1
+    const selected = lines.findIndex(line => line.key === selectedKey)
+    list.model = lines
+    list.forceLayout()
+    if (!lines.length) return
+    list.currentIndex = Math.max(0, selected)
+    selectedKey = lines[list.currentIndex].key
+    if (target < 0) {
+      list.positionViewAtBeginning()
+      return
+    }
+    list.positionViewAtIndex(target, ListView.Beginning)
+    const header = list.itemAtIndex(target)
+    if (header) {
+      list.contentY = header.y - offset
+      list.returnToBounds()
     }
   }
   Keys.onPressed: event => {
@@ -252,8 +273,8 @@ Rectangle {
       clip: true
       activeFocusOnTab: true
       keyNavigationEnabled: false
+      highlightMoveDuration: 0
       spacing: view.gap
-      model: view.lines
       boundsBehavior: Flickable.StopAtBounds
       Label { anchors.centerIn: parent; visible: !list.count; text: view.strings.t("empty") }
       delegate: Column {
@@ -267,7 +288,7 @@ Rectangle {
         width: list.width
         spacing: view.gap
         Label {
-          visible: line.index === 0 || view.lines[line.index - 1]?.row.active !== line.row.active
+          visible: line.index === 0 || list.model[line.index - 1]?.row.active !== line.row.active
           text: view.strings.t(line.row.active ? "active" : "history")
           font.bold: true
           opacity: 0.8
