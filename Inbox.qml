@@ -19,6 +19,7 @@ BarWidget {
   Timer { running: !root.service && !!root.bar; repeat: true; interval: 1000; onTriggered: root.bindService() }
   function open() {
     bindService()
+    if (popup.loadedContent) popup.loadedContent.resetView()
     if (service) service.send({action: "open"})
     popup.open = true
   }

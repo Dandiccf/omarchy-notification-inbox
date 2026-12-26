@@ -1,0 +1,31 @@
+const test = require("node:test")
+const assert = require("node:assert/strict")
+const fs = require("node:fs")
+const vm = require("node:vm")
+const { groups } = vm.runInNewContext(fs.readFileSync("Model.js", "utf8") + "\n;({groups})")
+
+const mail = { app: "Mail", source: "", ts: 1700000000, active: false, summary: "Review", body: "<img src='x'>", unread: true }
+const rows = [
+  { ...mail, key: "a", active: true },
+  { ...mail, key: "b" },
+  { ...mail, key: "c", unread: false, body: "Monday" },
+  { ...mail, key: "d", urgency: 2 },
+]
+
+test("section and urgency boundaries, child identity and filters", () => {
+  const view = groups(rows, "all", "", [])
+  assert.equal(view.length, 3)
+  assert.equal(view[1].items.length, 2)
+  assert.equal(groups(rows, "all", "", [view[1].key])[3].key, "c")
+  assert.equal(groups(rows, "active", "", []).length, 1)
+  assert.equal(groups(rows, "unread", "Monday", []).length, 0)
+  assert.equal(groups(rows, "all", "MONDAY", [])[0].key, "c")
+  assert.equal(groups(rows, "all", "<img", []).length, 3)
+})
+
+test("message content is rendered only by plain text labels", () => {
+  const source = fs.readFileSync("InboxView.qml", "utf8")
+  assert.match(source, /component Label: Text \{\s*textFormat: Text.PlainText/)
+  assert.doesNotMatch(source, /tooltipText:.*(?:row|modelData)/)
+  assert.doesNotMatch(fs.readFileSync("Inbox.qml", "utf8"), /tooltipText:.*(?:row|summary|body)/)
+})

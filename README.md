@@ -4,6 +4,8 @@
 
 Find missed notifications, search active messages and history, and control Do Not Disturb from the bar. The browser demo uses sample messages. The native plugin follows your Omarchy theme and language, with English and German translations.
 
+[![Native Omarchy panel with sample notifications](preview.png)](https://dandiccf.github.io/omarchy-notification-inbox/)
+
 ## Install
 
 Development release for Omarchy 4.6.3. Requires the built-in notification service, Quickshell, Python 3 and the Omarchy CLI.

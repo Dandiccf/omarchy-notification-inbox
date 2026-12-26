@@ -33,6 +33,15 @@ Rectangle {
   function send(action, items) {
     service.send({action, keys: items.map(item => action === "hide" ? item.token : item.key)})
   }
+  function resetView() {
+    search.clear()
+    filter = "all"
+    expanded = []
+    confirm = ""
+    settingsOpen = false
+    selectedKey = ""
+    list.positionViewAtBeginning()
+  }
   function choose(index) {
     if (!lines.length) return
     list.currentIndex = Math.max(0, Math.min(index, lines.length - 1))
@@ -65,8 +74,13 @@ Rectangle {
   onLinesChanged: Qt.callLater(restoreSelection)
   function restoreSelection() {
     const index = lines.findIndex(line => line.key === selectedKey)
-    if (index >= 0) choose(index)
-    else if (lines.length) choose(0)
+    if (index >= 0) {
+      list.currentIndex = index
+      if (list.activeFocus) list.positionViewAtIndex(index, ListView.Contain)
+    } else if (lines.length) {
+      list.currentIndex = 0
+      selectedKey = lines[0].key
+    }
   }
   Keys.onPressed: event => {
     if (event.key === Qt.Key_Escape) {
@@ -119,21 +133,26 @@ Rectangle {
   ColumnLayout {
     anchors.fill: parent
     spacing: view.gap
-    RowLayout {
+    Flow {
       Layout.fillWidth: true
+      spacing: view.gap
       Label {
-        Layout.fillWidth: true
+        width: Math.max(implicitWidth, parent.width - quietButton.width - gear.width - 2 * view.gap)
+        height: quietButton.height
+        verticalAlignment: Text.AlignVCenter
         text: view.strings.t("title")
         font.pixelSize: Style.font.title
         font.bold: true
       }
       Action {
+        id: quietButton
         text: view.strings.t("quiet") + " · " + view.strings.t(view.stateData?.dnd || "unknown")
         selected: view.stateData?.dnd === "on"
         enabled: !!view.stateData?.dnd
         onClicked: view.service.send({action: "dnd", value: selected ? "off" : "on"})
       }
       Action {
+        id: gear
         text: "󰒓"
         tooltipText: view.strings.t("settings")
         selected: view.settingsOpen
