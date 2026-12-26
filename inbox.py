@@ -12,7 +12,22 @@ import tempfile
 import time
 
 KEY = re.compile(r"[A-Za-z0-9_-]{1,120}")
+LUMI_REF = re.compile(r"[0-9a-f]{32}")
 DAY = 86400
+
+
+def lumi_ref(row):
+    ref = row.get("lumiRef")
+    if ref is None:
+        try:
+            args = json.loads(row.get("execArgv") or "")
+        except (TypeError, ValueError, RecursionError):
+            return None
+        if not (isinstance(args, list) and len(args) == 3
+                and args[:2] == ["lumi", "--open-message-ref"]):
+            return None
+        ref = args[2]
+    return ref if isinstance(ref, str) and LUMI_REF.fullmatch(ref) else None
 
 
 def timestamp(value):
@@ -35,6 +50,8 @@ def clean(row, history):
         item[field] = value[:limit] if isinstance(value, str) else ""
     if item["summary"] == "Verification notification" and item["body"] == "[redacted]":
         item["app"] = item["source"] = ""
+    elif ref := lumi_ref(row):
+        item["lumiRef"] = ref
     return item
 
 

@@ -27,7 +27,7 @@ Open the bell or run `omarchy-shell shell toggle io.github.dandiccf.notification
 | Page Up / Page Down | Scroll through long messages |
 | H / J / K / L | Left / down / up / right while navigating the list |
 | Up / Down | Previous / next message |
-| Enter | Focus the matching app, toggle a stack or preview a screenshot |
+| Enter | Open a linked Lumi mail, focus the matching app, toggle a stack or preview a screenshot |
 | Right / Left | Show or hide details, enter a stack or return to its header |
 | Tab / Shift+Tab | Move between controls and actions |
 | Space or Enter | Activate a focused control |
@@ -35,11 +35,13 @@ Open the bell or run `omarchy-shell shell toggle io.github.dandiccf.notification
 
 The bell uses the tray foreground on opaque bars and the adaptive foreground on transparent bars. It fills for unread messages and uses the theme’s urgent color for unread critical alerts.
 
-The ↗ indicator identifies a matching window. Click or press Enter to focus the matching open window. Omarchy 4.6 does not expose per-message sender actions to third-party plugins. If no target is available, the message expands. Use the chevron or Right to read details without switching apps.
+The ↗ indicator marks a linked Lumi message or a matching open window. Click or press Enter to open the message or focus that window. If no target is available, the message expands. Use the chevron or Right to read details without switching apps.
 
 Time shows the newest arrivals first and stacks three or more consecutive messages from the same app and source within 30 minutes on the same day. For the first six hours, Time shows the age of the latest arrival in each stack. Older messages show clock times. Apps groups two or more across intervening senders within Active and History. Searches show individual matches by time. Critical alerts stay separate. Stacks show the latest arrival in Time and prefer the latest unread message in Apps. Opening a group preserves unread status. Bulk actions affect every matching notification, including collapsed groups. Mark unread is available in message details. Undo restores all messages hidden in the last batch within ten seconds of its last action. Hidden messages stay hidden when they close.
 
 ## Storage
+
+Lumi 0.3.12+ can open the exact mail even when Lumi is closed. For a digest, this opens the mail named in the notification. The inbox marks the entry as read and keeps it for retries under All. Without a reference it uses normal window matching, never the subject, sender or date. Only the validated 32-character reference is retained with archived text. The inbox calls Lumi directly with a fixed option and never executes a stored command. To reopen mail beyond Omarchy’s 24-hour history (up to 100 entries), enable the archive before notifications close. Lumi keeps references for up to 90 days or 10,000 entries.
 
 Open an omasnap message with Enter or a click to preview its saved PNG. Copy image puts the PNG on the clipboard. The plugin recognizes local `screenshot-*.png` files in `~/Pictures` and `~/Pictures/Screenshots`. Neither the file nor its path is added to the text archive.
 

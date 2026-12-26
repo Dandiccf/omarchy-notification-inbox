@@ -5,7 +5,7 @@ import time
 import unittest
 from unittest.mock import patch
 
-from inbox import Store, DAY, copy_screenshot
+from inbox import Store, DAY, clean, copy_screenshot
 
 
 class InboxTest(unittest.TestCase):
@@ -27,6 +27,39 @@ class InboxTest(unittest.TestCase):
             temp.write_text(json.dumps(rows))
             temp.replace(self.root / (name + ".json"))
         self.store.refresh()
+
+    def test_lumi_live_and_archive(self):
+        self.store.update(dict(action="enable"))
+        refs = ["a" * 32, "b" * 32]
+        mails = [dict(self.new, key=str(i), app="Lumi", summary="Same",
+                      execArgv=json.dumps(["lumi", "--open-message-ref", ref]))
+                 for i, ref in enumerate(refs)]
+        self.files(mails, [])
+        self.assertEqual(sorted(r["lumiRef"] for r in self.store.update({})["rows"]), refs)
+        self.files([], [dict(r, closed_ts=time.time()) for r in mails])
+        self.store.update(dict(action="read", keys=["0"]))
+        self.assertNotIn("execArgv", self.store.path.read_text())
+        self.files([], [])
+        self.store.lock.close()
+        with patch("inbox.time.time", return_value=self.now + 2 * DAY):
+            self.store = Store(self.root, self.private)
+            rows = self.store.update({})["rows"]
+            self.assertEqual({r["key"]: (r["lumiRef"], r["unread"]) for r in rows},
+                             {"0": (refs[0], False), "1": (refs[1], True)})
+
+    def test_lumi_invalid_or_redacted(self):
+        ref = "0123456789abcdef" * 2
+        args = ["lumi", "--open-message-ref", ref]
+        for bad in (ref.upper(), ref + "\n", ref[:-1], 42, [ref], None):
+            self.assertNotIn("lumiRef", clean(dict(self.new, lumiRef=bad), False))
+            self.assertNotIn("lumiRef", clean(dict(self.new, execArgv=json.dumps(args[:2] + [bad])), False))
+        for bad in (["other", *args[1:]], ["lumi", "--other", ref], args[:2], args + ["x"], {}, None):
+            self.assertNotIn("lumiRef", clean(dict(self.new, execArgv=json.dumps(bad)), False))
+        for raw in ("{", args, 123, "[" * 2000):
+            self.assertNotIn("lumiRef", clean(dict(self.new, execArgv=raw), False))
+        redacted = dict(self.new, summary="Verification notification", body="[redacted]",
+                        lumiRef=ref, execArgv=json.dumps(args))
+        self.assertNotIn("lumiRef", clean(redacted, False))
 
     def test_clipboard_receives_png_from_first_byte(self):
         image = self.root / "example.png"

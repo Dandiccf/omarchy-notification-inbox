@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
 import Quickshell.Hyprland
 import qs.Commons
 import qs.Commons as Commons
@@ -62,6 +63,9 @@ Rectangle {
   property var pending: null
   readonly property bool compact: !settingsOpen && !searching && filter === "unread" && !lines.length && !!stateData && !stateData.error
   readonly property var windows: Hyprland.toplevels.values.map(w => w.lastIpcObject).filter(w => w && /^0x[0-9a-f]+$/i.test(w.address))
+  function hasLumiRef(row) {
+    return typeof row.lumiRef === "string" && /^[0-9a-f]{32}$/.test(row.lumiRef)
+  }
   function targetFor(row) {
     return row.screenshot || row.app.toLowerCase() === "omasnap" ? null : Model.windowFor(row, windows)
   }
@@ -137,6 +141,13 @@ Rectangle {
     if (!line) return
     const row = line.row
     if (line.items.length === 1 && !row.screenshot && row.app.toLowerCase() !== "omasnap") {
+      if (hasLumiRef(row)) {
+        const ref = row.lumiRef
+        if (row.unread) send("read", line.items)
+        dismiss()
+        Quickshell.execDetached(["lumi", "--open-message-ref", ref])
+        return
+      }
       const target = targetFor(row)
       if (target) {
         if (row.unread) send("read", line.items)
@@ -593,7 +604,7 @@ Rectangle {
         readonly property bool group: modelData.items.length > 1
         readonly property bool showing: !!modelData.open || view.expanded.includes(modelData.key)
         readonly property int activeCount: modelData.items.filter(item => item.active).length
-        readonly property bool actionable: !group && !!view.targetFor(row)
+        readonly property bool actionable: !group && (view.hasLumiRef(row) || !!view.targetFor(row))
         width: list.width
         spacing: view.gap
         Label {
