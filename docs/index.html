@@ -175,7 +175,7 @@
     <section class="desktop" data-theme="dark" aria-label="Interaktive Omarchy-Vorschau mit Beispieldaten">
       <div class="bar" aria-label="Omarchy-Leiste">
         <div class="workspace" aria-hidden="true"><span>≡</span><span class="work-current">1</span><span class="work-idle">2</span><span class="work-idle">3</span></div>
-        <span aria-hidden="true">Sa 11:42</span>
+        <span id="clock" aria-hidden="true">Sa 11:42</span>
         <div class="bar-end">
           <span class="bar-network" aria-hidden="true">◈</span>
           <button type="button" id="bell" aria-label="Benachrichtigungen" aria-controls="panel" aria-expanded="true" data-dnd="false">
@@ -342,6 +342,23 @@
       return actions;
     }
 
+    // Advance the sample desktop clock without rebuilding the list or losing focus.
+    const demoStart = Date.now();
+    function demoMinute() {
+      return 11 * 60 + 42 + Math.floor((Date.now() - demoStart) / 60000);
+    }
+    function updateTime(label) {
+      const [hour, minute] = label.dataset.time.split(':').map(Number);
+      const age = demoMinute() - (hour * 60 + minute);
+      label.textContent = age < 1 ? 'Gerade eben' : age < 60 ? 'vor ' + age + ' Min.'
+        : age < 360 ? 'vor ' + Math.floor(age / 60) + ' Std.' : label.title;
+    }
+    setInterval(() => {
+      const minute = demoMinute();
+      document.getElementById('clock').textContent = 'Sa ' + String(Math.floor(minute / 60) % 24).padStart(2, '0') + ':' + String(minute % 60).padStart(2, '0');
+      list.querySelectorAll('[data-time]').forEach(updateTime);
+    }, 60000);
+
     function row(items, grouped = false) {
       const unread = items.filter(item => item.unread);
       const top = sortMode === 'apps' && unread.length ? unread[0] : items[0];
@@ -381,8 +398,13 @@
       if (!grouped || !isExpanded) main.append(make('span', 'subject', top.subject));
       if (!isExpanded) main.append(make('span', 'excerpt', top.body));
       const meta = make('span', 'metadata');
-      const time = grouped && sortMode === 'time' ? items[items.length - 1].time + '–' + top.time : items[0].time;
-      meta.append(make('span', '', time));
+      const time = make('span', '', items[0].time);
+      if (sortMode === 'time' || search.value.trim()) {
+        time.dataset.time = items[0].time;
+        time.title = grouped ? items[items.length - 1].time + '–' + items[0].time : items[0].time;
+        updateTime(time);
+      }
+      meta.append(time);
       if (grouped || top.critical) {
         meta.append(document.createElement('br'), make('span', top.critical ? 'critical' : '', top.critical ? 'Kritisch' : (unread.length ? '' : items.length + ' Meldungen ') + (isExpanded ? '⌃' : '⌄')));
       }

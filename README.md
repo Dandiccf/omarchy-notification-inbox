@@ -29,7 +29,7 @@ Open the bell or run `omarchy-shell shell toggle io.github.dandiccf.notification
 | Space or Enter | Activate a focused control |
 | Escape | Leave settings, exit search or close the inbox |
 
- Time shows the newest arrivals first and stacks only consecutive messages from the same app and source on the same day. Apps groups them across intervening senders within Active and History. Searches show individual matches by time. Critical alerts stay separate. Each stack previews the newest unread message and shows how many are new. Opening a group preserves unread status. Bulk actions affect every matching notification, including collapsed groups. Undo hiding within ten seconds. Hiding an active notification lets it appear again when it closes.
+ Time shows the newest arrivals first and stacks only consecutive messages from the same app and source on the same day. For the first six hours, Time shows the age of the latest arrival in each stack. Older messages show clock times. Apps groups them across intervening senders within Active and History. Searches show individual matches by time. Critical alerts stay separate. Each stack previews the newest unread message and shows how many are new. Opening a group preserves unread status. Bulk actions affect every matching notification, including collapsed groups. Undo hiding within ten seconds. Hiding an active notification lets it appear again when it closes.
 
 ## Storage
 

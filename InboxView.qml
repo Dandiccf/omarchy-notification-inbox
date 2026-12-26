@@ -29,15 +29,25 @@ Rectangle {
       list.positionViewAtBeginning()
     }
   }
+  property double now: Date.now() / 1000
+  Timer {
+    running: view.visible
+    repeat: true
+    interval: 10000
+    onTriggered: view.now = Date.now() / 1000
+  }
+  onRowsChanged: now = Date.now() / 1000
   function dateLabel(row) {
     const date = new Date(row.ts * 1000)
-    if (date.toDateString() === new Date().toDateString()) return strings.t("today")
+    if (date.toDateString() === new Date(now * 1000).toDateString()) return strings.t("today")
     return date.toLocaleDateString(Qt.locale(Commons.I18n.formatLocale), "ddd, d MMM yyyy")
   }
   function timeLabel(items) {
     const locale = Qt.locale(Commons.I18n.formatLocale)
     const newest = new Date(items[0].ts * 1000)
     if (byApp) return newest.toLocaleString(locale, "dd MMM HH:mm")
+    const age = Model.relativeAge(items[0].ts, now)
+    if (age) return age.value ? strings.t(age.key).arg(number(age.value)) : strings.t(age.key)
     const end = newest.toLocaleString(locale, "HH:mm")
     if (items.length === 1) return end
     const start = new Date(items[items.length - 1].ts * 1000).toLocaleString(locale, "HH:mm")
@@ -71,6 +81,7 @@ Rectangle {
     service.send({action, keys: items.map(item => action === "hide" ? item.token : item.key)})
   }
   function resetView() {
+    now = Date.now() / 1000
     searching = false
     search.clear()
     filter = "unread"

@@ -1,3 +1,12 @@
+// A stack's age is the age of its latest arrival.
+function relativeAge(timestamp, now) {
+  const minutes = Math.floor((now - timestamp) / 60)
+  if (minutes < 0 || minutes >= 360) return null
+  if (!minutes) return {key: "justNow"}
+  if (minutes < 60) return {key: "minutesAgo", value: minutes}
+  return {key: "hoursAgo", value: Math.floor(minutes / 60)}
+}
+
 // Omarchy supplies active rows before history. Merge both by arrival time
 // for the timeline, keeping the source order for equal timestamps.
 function groups(rows, filter, search, opened, mode = "time") {

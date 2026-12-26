@@ -1,4 +1,5 @@
 {
+  "justNow":"Just now", "minutesAgo":"%1 min ago", "hoursAgo":"%1 h ago",
   "fullHeight":"Full screen height",
   "time":"Time", "apps":"Apps", "switchTime":"Sort by time", "switchApps":"Group by app", "today":"Today", "allNew":"%1 new",
   "caughtUp":"No unread notifications", "showAll":"Show all notifications",

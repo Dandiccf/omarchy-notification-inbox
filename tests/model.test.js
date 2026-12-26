@@ -2,7 +2,19 @@ const test = require("node:test")
 const assert = require("node:assert/strict")
 const fs = require("node:fs")
 const vm = require("node:vm")
-const { groups } = vm.runInNewContext(fs.readFileSync("Model.js", "utf8") + "\n;({groups})")
+const { groups, relativeAge } = vm.runInNewContext(fs.readFileSync("Model.js", "utf8") + "\n;({groups, relativeAge})")
+
+test("timeline age switches at one minute, one hour and six hours", () => {
+  for (const [seconds, key, value] of [
+    [-1, undefined], [0, "justNow"], [59, "justNow"], [60, "minutesAgo", 1],
+    [3599, "minutesAgo", 59], [3600, "hoursAgo", 1], [21599, "hoursAgo", 5],
+    [21600, undefined],
+  ]) {
+    const age = relativeAge(1000, 1000 + seconds)
+    assert.equal(age?.key, key)
+    assert.equal(age?.value, value)
+  }
+})
 
 const mail = { app: "Mail", source: "", ts: 1700000000, active: false, summary: "Review", body: "<img src='x'>", unread: true }
 const rows = [
