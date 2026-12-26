@@ -66,6 +66,7 @@ ShellRoot {
           backend.snapshot = {dnd: "off", rows: [incoming].concat(backend.snapshot.rows)}
         } else if (step === 4) {
           const incoming = Object.assign({}, backend.snapshot.rows[0], {app: "App 17", key: "more", unread: true})
+          view.sortMode = "apps"
           view.activate(index)
           backend.snapshot = {dnd: "off", rows: [incoming].concat(backend.snapshot.rows)}
           const group = view.lines[0]
@@ -81,7 +82,7 @@ ShellRoot {
             return
           }
           view.resetView()
-          if (view.filter !== "unread" || list.count !== 1 || view.lines[0].key !== "more") {
+          if (view.filter !== "unread" || view.sortMode !== "time" || list.count !== 1 || view.lines[0].key !== "more") {
             console.log("REOPEN FAIL")
             Qt.quit()
             return
@@ -89,7 +90,10 @@ ShellRoot {
           console.log("SCROLL PASS")
           Qt.quit()
           return
-        } else view.activate(index)
+        } else {
+          view.choose(index)
+          view.navigateStack(step === 1 ? Qt.Key_Right : Qt.Key_Left)
+        }
       }
       step++
     }

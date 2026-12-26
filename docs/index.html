@@ -65,7 +65,7 @@
     .bar button[aria-expanded="true"]::after { content: ""; position: absolute; width: 13px; height: 2px; left: 50%; bottom: 1px; transform: translateX(-50%); background: var(--blue); border-radius: 2px; }
     .bell { position: relative; display: block; width: 11px; height: 11px; margin: 0 3px; border: 1.5px solid currentColor; border-radius: 6px 6px 2px 2px; }
     .bell::after { content: ""; position: absolute; width: 3px; height: 2px; border-radius: 0 0 3px 3px; background: currentColor; bottom: -4px; left: 2.5px; }
-    .bar button[data-dnd="true"] .bell::before { content: ""; position: absolute; left: -4px; top: 4px; width: 16px; height: 1.5px; transform: rotate(-45deg); background: currentColor; box-shadow: 0 0 0 1px var(--bar); }
+    #dnd[aria-pressed="true"] .bell::before, .bar button[data-dnd="true"] .bell::before { content: ""; position: absolute; left: -4px; top: 4px; width: 16px; height: 1.5px; transform: rotate(-45deg); background: currentColor; box-shadow: 0 0 0 1px var(--bar); }
     .bar button[data-unread="true"] .bell { background: linear-gradient(transparent 44%, currentColor 45%); }
     .panel {
       margin: 8px 8px 8px auto;
@@ -79,7 +79,7 @@
       background: var(--panel);
       box-shadow: 0 8px 22px #0003;
     }
-    .panel[hidden], [hidden] { display: none; }
+    .panel[hidden], .panel [hidden] { display: none; }
     .tools, .filters, .actions, .status, .row-actions {
       display: flex;
       align-items: center;
@@ -98,9 +98,6 @@
     .control:hover:not(:disabled), .item:hover { background: var(--hover); }
     .control[aria-pressed="true"] { color: var(--blue); background: var(--hover); border-color: var(--blue); }
     .switch { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
-    .switch-track { display: inline-flex; align-items: center; width: 23px; height: 13px; padding: 2px; border: 1px solid var(--sub); border-radius: 9px; }
-    .switch-track::before { content: ""; background: currentColor; width: 7px; height: 7px; border-radius: 50%; }
-    .switch[aria-pressed="true"] .switch-track { justify-content: flex-end; border-color: currentColor; }
     .search { margin-top: 6px; position: relative; display: flex; align-items: center; color: var(--sub); }
     .search::before { content: ""; position: absolute; left: 11px; top: 10px; width: 9px; height: 9px; border: 1.5px solid currentColor; border-radius: 50%; pointer-events: none; }
     .search::after { content: ""; position: absolute; left: 21px; top: 20px; width: 6px; height: 1.5px; background: currentColor; transform: rotate(45deg); pointer-events: none; }
@@ -118,6 +115,11 @@
     .actions { margin-inline-start: auto; }
     .tools button, .row-actions button { font-size: 11px; }
     .list { margin-top: 6px; height: 423px; overflow: auto; scrollbar-color: var(--line) transparent; border-radius: 4px; }
+    .desktop { min-height: 710px; }
+    .panel[data-full="true"] .list { height: 565px; }
+    .height-option { display: flex; justify-content: space-between; padding: 10px 4px; }
+    .tools .icons { margin-inline-start: auto; }
+    .tools .icons button { padding-inline: 6px; }
     .group-title { display: flex; align-items: center; gap: 7px; margin: 9px 0 5px; color: var(--sub); font-size: 11px; font-weight: 650; }
     .group-title::after { content: ""; flex: 1; height: 1px; background: var(--line); }
     .entry { margin: 0 0 5px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); overflow: hidden; }
@@ -161,7 +163,6 @@
       .work-idle, .bar-network { display: none; }
       .panel { padding: 10px; }
       .tools .control { padding-inline: 5px; }
-      .switch span:first-child { display: none; }
     }
   </style>
 </head>
@@ -191,12 +192,16 @@
             <button type="button" class="control" data-filter="active" aria-pressed="false">Aktiv</button>
           </div>
           <div class="icons">
+            <button type="button" class="control" data-sort="time" aria-pressed="true" title="Nach Zeit sortieren">Zeit</button>
+            <button type="button" class="control" data-sort="apps" aria-pressed="false" title="Nach App gruppieren">Apps</button>
             <button type="button" class="control" id="find" aria-label="Suche" aria-expanded="false" aria-controls="search" title="Suche (Strg+F)"></button>
             <button type="button" class="control switch" id="dnd" aria-label="Nicht stören" title="Nicht stören" aria-pressed="false">
-              <span>Nicht stören</span><span class="switch-track" aria-hidden="true"></span><span id="dnd-state">Aus</span>
+              <span class="bell" aria-hidden="true"></span>
             </button>
+            <button type="button" class="control" id="settings" aria-label="Einstellungen" aria-expanded="false" title="Einstellungen">⚙</button>
           </div>
         </div>
+        <label class="height-option" hidden>Volle Bildschirmhöhe<input type="checkbox" id="height"></label>
         <label class="search" hidden>
           <input type="search" id="search" aria-label="Meldungen durchsuchen" placeholder="Meldungen durchsuchen" maxlength="160">
         </label>
@@ -215,11 +220,11 @@
   <script>
     const examples = [
       { id: 'disk', section: 'active', app: 'System', icon: '!', subject: 'Wenig Speicherplatz', body: 'Auf dem Systemlaufwerk sind noch 780 MB frei.', time: '11:40', unread: true, critical: true },
-      { id: 'download', section: 'active', app: 'Dateien', icon: '↓', subject: 'Download abgeschlossen', body: 'Das Paket wurde im Download-Ordner gespeichert.', time: '11:36', unread: true },
+      { id: 'download', section: 'active', app: 'Dateien', icon: '↓', subject: 'Download abgeschlossen', body: 'Das Paket wurde im Download-Ordner gespeichert.', time: '10:36', unread: true },
       { id: 'mail-one', section: 'history', app: 'Mail', icon: '✉', subject: 'Entwurf für die nächste Woche', body: 'Mara hat die neue Fassung zur Durchsicht geschickt.', time: '11:21', unread: true },
-      { id: 'mail-two', section: 'history', app: 'Mail', icon: '✉', subject: 'Termin bestätigt', body: 'Der Besprechungsraum ist für Montag reserviert.', time: '11:03', unread: false },
+      { id: 'mail-two', section: 'history', app: 'Mail', icon: '✉', subject: 'Termin bestätigt', body: 'Der Besprechungsraum ist für Montag reserviert.', time: '11:03', unread: true },
       { id: 'mail-three', section: 'history', app: 'Mail', icon: '✉', subject: 'Protokoll vom Freitag', body: 'Die Aufgaben aus dem letzten Treffen sind im Protokoll erfasst.', time: '10:44', unread: true },
-      { id: 'calendar', section: 'history', app: 'Kalender', icon: '▦', subject: 'Wochenplanung', body: 'Dein Montagstermin beginnt um 9:30 Uhr.', time: '10:12', unread: false }
+      { id: 'calendar', section: 'history', app: 'Kalender', icon: '▦', subject: 'Wochenplanung', body: 'Dein Montagstermin beginnt um 9:30 Uhr.', time: '10:58', unread: true }
     ];
 
     const desktop = document.querySelector('.desktop');
@@ -249,6 +254,26 @@
     const hiddenIds = new Set();
     const buttons = new Map();
     let filter = 'unread';
+    let sortMode = 'time';
+    const settings = document.getElementById('settings');
+    const heightSwitch = document.getElementById('height');
+    function showSettings(open) {
+      heightSwitch.parentElement.hidden = !open;
+      settings.setAttribute('aria-expanded', open);
+      if (open) heightSwitch.focus();
+      else settings.focus();
+    }
+    settings.addEventListener('click', () => showSettings(heightSwitch.parentElement.hidden));
+    heightSwitch.addEventListener('change', () => { panel.dataset.full = heightSwitch.checked; });
+    function selectSort(value) {
+      sortMode = value;
+      expanded.clear();
+      list.scrollTop = 0;
+      render();
+    }
+    document.querySelectorAll('[data-sort]').forEach(button => {
+      button.addEventListener('click', () => selectSort(button.dataset.sort));
+    });
     let lastHidden = [];
     let undoTimer;
     let selected = '';
@@ -278,6 +303,8 @@
         find.setAttribute('aria-expanded', 'false');
         find.textContent = '';
         selected = '';
+        sortMode = 'time';
+        showSettings(false);
         list.scrollTop = 0;
         selectFilter('unread');
       }
@@ -317,8 +344,8 @@
 
     function row(items, grouped = false) {
       const unread = items.filter(item => item.unread);
-      const top = unread[0] || items[0];
-      const key = grouped ? 'group-' + top.section + '-' + top.app : top.id;
+      const top = sortMode === 'apps' && unread.length ? unread[0] : items[0];
+      const key = grouped ? 'group-' + items[items.length - 1].id : top.id;
       const isExpanded = expanded.has(key);
       const entry = make('div', 'entry');
       entry.dataset.critical = Boolean(top.critical);
@@ -345,15 +372,17 @@
       const app = make('span', 'app');
       entry.dataset.unread = unread.length > 0;
       app.append(top.app);
+      if (top.section === 'active' && filter !== 'active' && (sortMode === 'time' || search.value.trim())) app.append(' · Aktiv');
       if (unread.length) {
-        const label = grouped ? unread.length + ' von ' + items.length + ' neu' : 'Neu';
+        const label = grouped ? (unread.length === items.length ? unread.length + ' neu' : unread.length + ' von ' + items.length + ' neu') : 'Neu';
         app.append(make('span', 'unread-symbol', label));
       }
       main.append(app);
       if (!grouped || !isExpanded) main.append(make('span', 'subject', top.subject));
       if (!isExpanded) main.append(make('span', 'excerpt', top.body));
       const meta = make('span', 'metadata');
-      meta.append(make('span', '', top.time));
+      const time = grouped && sortMode === 'time' ? items[items.length - 1].time + '–' + top.time : items[0].time;
+      meta.append(make('span', '', time));
       if (grouped || top.critical) {
         meta.append(document.createElement('br'), make('span', top.critical ? 'critical' : '', top.critical ? 'Kritisch' : (unread.length ? '' : items.length + ' Meldungen ') + (isExpanded ? '⌃' : '⌄')));
       }
@@ -376,17 +405,25 @@
       buttons.clear();
       list.replaceChildren();
       const matches = getMatches();
-      for (const [section, title] of [['active', 'Aktiv'], ['history', 'Verlauf']]) {
-        const items = matches.filter(entry => entry.section === section);
+      const query = search.value.trim();
+      const byApp = sortMode === 'apps' && !query;
+      document.querySelectorAll('[data-sort]').forEach(button => {
+        button.hidden = !!query;
+        button.setAttribute('aria-pressed', button.dataset.sort === sortMode);
+      });
+      const sections = byApp ? [['active', 'Aktiv'], ['history', 'Verlauf']] : [[null, 'Heute']];
+      for (const [section, title] of sections) {
+        const items = matches.filter(entry => !section || entry.section === section);
         if (!items.length) continue;
+        items.sort((a, b) => b.time.localeCompare(a.time));
         list.append(make('h2', 'group-title', title));
-        const groups = new Map();
+        const stacks = [];
         for (const item of items) {
-          const key = search.value.trim() || item.critical ? item.id : item.app;
-          if (!groups.has(key)) groups.set(key, []);
-          groups.get(key).push(item);
+          const prior = byApp ? stacks.find(stack => stack[0].app === item.app && !stack[0].critical) : stacks.at(-1);
+          if (!query && !item.critical && prior && !prior[0].critical && prior[0].app === item.app) prior.push(item);
+          else stacks.push([item]);
         }
-        for (const group of groups.values()) list.append(row(group, group.length > 1));
+        for (const stack of stacks) list.append(row(stack, stack.length > 1));
       }
       if (!matches.length) {
         const caughtUp = filter === 'unread' && !search.value.trim();
@@ -435,7 +472,6 @@
       const enabled = dnd.getAttribute('aria-pressed') !== 'true';
       dnd.setAttribute('aria-pressed', enabled);
       bell.dataset.dnd = enabled;
-      document.getElementById('dnd-state').textContent = enabled ? 'Ein' : 'Aus';
       render();
     });
     search.addEventListener('input', () => render());
@@ -450,9 +486,21 @@
     });
     desktop.addEventListener('keydown', event => {
       if (panel.hidden) return;
-      if (event.key === 'Escape') {
+      const ctrl = event.ctrlKey || event.metaKey;
+      if (ctrl && event.key === ',') {
         event.preventDefault();
-        if (!search.parentElement.hidden) {
+        showSettings(heightSwitch.parentElement.hidden);
+      } else if (ctrl && event.key.toLowerCase() === 'g' && !search.value.trim()) {
+        event.preventDefault();
+        selectSort(sortMode === 'time' ? 'apps' : 'time');
+      } else if (ctrl && ['1', '2', '3'].includes(event.key)) {
+        event.preventDefault();
+        selectFilter(['all', 'unread', 'active'][Number(event.key) - 1]);
+      } else if (event.key === 'Escape') {
+        event.preventDefault();
+        if (!heightSwitch.parentElement.hidden) {
+          showSettings(false);
+        } else if (!search.parentElement.hidden) {
           showSearch(false);
         } else {
           setPanel(false);
@@ -461,7 +509,14 @@
       } else if (event.key.toLowerCase() === 'f' && (event.ctrlKey || event.metaKey)) {
         event.preventDefault();
         showSearch(true);
-      } else if (list.contains(event.target) && ['ArrowDown', 'ArrowUp'].includes(event.key)) {
+      } else if (event.target.matches('.item') && ['ArrowLeft', 'ArrowRight'].includes(event.key)) {
+        event.preventDefault();
+        const open = event.target.getAttribute('aria-expanded') === 'true';
+        const right = event.key === 'ArrowRight';
+        if (right !== open) event.target.click();
+        else if (right) event.target.parentElement.querySelector('.details .item')?.focus();
+        else event.target.closest('.details')?.previousElementSibling.focus();
+      } else if (['ArrowDown', 'ArrowUp'].includes(event.key)) {
         event.preventDefault();
         const rows = [...buttons.values()];
         const from = rows.indexOf(document.activeElement);

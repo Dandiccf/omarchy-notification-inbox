@@ -14,11 +14,26 @@ Development release for Omarchy 4.6.3. Requires the built-in notification servic
 omarchy plugin add https://github.com/Dandiccf/omarchy-notification-inbox.git --enable
 ```
 
-Open the bell or run `omarchy-shell shell toggle io.github.dandiccf.notification-inbox`. Each opening starts on Unread. Choose All to browse or search older messages. Use Ctrl+F to search, arrows to navigate, Enter for details, Tab for actions and Escape to leave search or close the panel. Messages from the same app and source stack by local day within each section. Critical alerts stay separate. Each stack previews the newest unread message and shows how many are new. Opening a group preserves unread status. Bulk actions affect every matching notification, including collapsed groups. Undo hiding within ten seconds. Hiding an active notification lets it appear again when it closes.
+Open the bell or run `omarchy-shell shell toggle io.github.dandiccf.notification-inbox`. Each opening starts on Unread. Choose All to browse or search older messages. Use these shortcuts with the panel open.
+
+| Keys | Action |
+| --- | --- |
+| Ctrl+1 / 2 / 3 | All / Unread / Active |
+| Ctrl+G | Switch between Time and Apps outside search results |
+| Ctrl+F | Search |
+| Ctrl+, | Settings, with focus on the height switch |
+| Up / Down | Previous / next message |
+| Enter | Expand or collapse the selection |
+| Right / Left | Open or enter a stack / collapse or return to its header |
+| Tab / Shift+Tab | Move between controls and actions |
+| Space or Enter | Activate a focused control |
+| Escape | Leave settings, exit search or close the inbox |
+
+ Time shows the newest arrivals first and stacks only consecutive messages from the same app and source on the same day. Apps groups them across intervening senders within Active and History. Searches show individual matches by time. Critical alerts stay separate. Each stack previews the newest unread message and shows how many are new. Opening a group preserves unread status. Bulk actions affect every matching notification, including collapsed groups. Undo hiding within ten seconds. Hiding an active notification lets it appear again when it closes.
 
 ## Storage
 
-The plugin reads Omarchy’s live and history JSON files. A local Python process maintains read and hidden keys under `$XDG_STATE_HOME/omarchy-notification-inbox` (defaults to `~/.local/state/omarchy-notification-inbox`). The gear opens archive settings. Optional text storage starts disabled. Enabling it retains newly closed messages for seven days and up to 500 entries by default. Click the day or count setting to cycle limits. Clearing or disabling the archive deletes the plugin’s copies after confirmation. Native history remains visible. Removing the plugin leaves local state in place.
+The plugin reads Omarchy’s live and history JSON files. A local Python process maintains read and hidden keys under `$XDG_STATE_HOME/omarchy-notification-inbox` (defaults to `~/.local/state/omarchy-notification-inbox`). The gear opens settings. Toggle Full screen height to use the available monitor height or return to the compact panel. The setting persists across restarts. Optional text storage starts disabled. Enabling it retains newly closed messages for seven days and up to 500 entries by default. Click the day or count setting to cycle limits. Clearing or disabling the archive deletes the plugin’s copies after confirmation. Native history remains visible. Removing the plugin leaves local state in place.
 
 ## Update or remove
 

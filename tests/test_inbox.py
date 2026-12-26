@@ -28,6 +28,14 @@ class InboxTest(unittest.TestCase):
             temp.replace(self.root / (name + ".json"))
         self.store.refresh()
 
+    def test_panel_height_survives_restart(self):
+        self.assertFalse(self.store.update({})["fullHeight"])
+        self.store.update(dict(action="settings", fullHeight=True))
+        self.store.lock.close()
+        self.store = Store(self.root, self.private)
+        self.assertTrue(self.store.update({})["fullHeight"])
+        self.assertFalse(self.store.update(dict(action="settings", fullHeight=False))["fullHeight"])
+
     def test_transition(self):
         self.files([self.old, self.new], [])
         self.store.update(dict(action="read", keys=["new"]))

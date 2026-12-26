@@ -17,7 +17,32 @@ Rectangle {
   readonly property int gap: width < Style.space(380) ? Style.spacing.labelGap : Style.spacing.rowGap
   color: Qt.rgba(tone.r, tone.g, tone.b, 1)
   property string filter: "unread"
-  onFilterChanged: expanded = []
+  property string sortMode: "time"
+  readonly property bool byApp: sortMode === "apps" && !search.text.trim()
+  onFilterChanged: resetPosition()
+  onSortModeChanged: resetPosition()
+  function resetPosition() {
+    expanded = []
+    selectedKey = ""
+    if (list) {
+      if (lines.length) choose(0)
+      list.positionViewAtBeginning()
+    }
+  }
+  function dateLabel(row) {
+    const date = new Date(row.ts * 1000)
+    if (date.toDateString() === new Date().toDateString()) return strings.t("today")
+    return date.toLocaleDateString(Qt.locale(Commons.I18n.formatLocale), "ddd, d MMM yyyy")
+  }
+  function timeLabel(items) {
+    const locale = Qt.locale(Commons.I18n.formatLocale)
+    const newest = new Date(items[0].ts * 1000)
+    if (byApp) return newest.toLocaleString(locale, "dd MMM HH:mm")
+    const end = newest.toLocaleString(locale, "HH:mm")
+    if (items.length === 1) return end
+    const start = new Date(items[items.length - 1].ts * 1000).toLocaleString(locale, "HH:mm")
+    return start === end ? end : start + "–" + end
+  }
   property bool settingsOpen: false
   property bool searching: false
   readonly property int unreadCount: rows.filter(row => row.unread).length
@@ -38,7 +63,7 @@ Rectangle {
     if (row.summary !== "Verification notification" || row.body !== "[redacted]") return row
     return Object.assign({}, row, {summary: strings.t("verification"), body: strings.t("redacted")})
   })
-  readonly property var lines: Model.groups(rows, filter, search.text, expanded)
+  readonly property var lines: Model.groups(rows, filter, search.text, expanded, sortMode)
   readonly property var matches: lines.filter(line => !line.child).reduce((items, line) => items.concat(line.items), [])
   function number(value) { return Commons.I18n.formatNumber(value) }
   function count(key, n) { return strings.tn(key, n).arg(number(n)) }
@@ -49,6 +74,7 @@ Rectangle {
     searching = false
     search.clear()
     filter = "unread"
+    sortMode = "time"
     expanded = []
     confirm = ""
     settingsOpen = false
@@ -129,15 +155,47 @@ Rectangle {
       list.returnToBounds()
     }
   }
+  function toggleSettings() {
+    confirm = ""
+    settingsOpen = !settingsOpen
+    if (settingsOpen) heightSwitch.forceActiveFocus()
+    else list.forceActiveFocus()
+  }
+  function navigateStack(key) {
+    let index = list.currentIndex
+    const line = lines[index]
+    if (!line) return
+    if (key === Qt.Key_Right) {
+      if (!expanded.includes(line.key)) activate(index)
+      else if (line.items.length > 1) choose(index + 1)
+    } else if (expanded.includes(line.key)) {
+      activate(index)
+    } else if (line.child) {
+      while (index > 0 && lines[index].child) index--
+      choose(index)
+    }
+  }
   Keys.onPressed: event => {
+    const key = Util.readingKey(event)
+    const ctrl = event.modifiers & Qt.ControlModifier
     if (event.key === Qt.Key_Escape) {
       if (confirm) confirm = ""
-      else if (settingsOpen) settingsOpen = false
+      else if (settingsOpen) toggleSettings()
       else if (searching) toggleSearch()
       else dismiss()
-    } else if (event.key === Qt.Key_F && event.modifiers & Qt.ControlModifier) {
+    } else if (ctrl && key === Qt.Key_Comma) {
+      toggleSettings()
+    } else if (ctrl && key === Qt.Key_G && !search.text.trim()) {
+      sortMode = byApp ? "time" : "apps"
+    } else if (ctrl && key >= Qt.Key_1 && key <= Qt.Key_3) {
+      filter = ["all", "unread", "active"][key - Qt.Key_1]
+    } else if (ctrl && key === Qt.Key_F) {
+      settingsOpen = false
       if (!searching) toggleSearch()
       else search.forceActiveFocus()
+    } else if (!settingsOpen && !search.activeFocus && (key === Qt.Key_Left || key === Qt.Key_Right)) {
+      list.forceActiveFocus()
+      navigateStack(key)
     } else if (!settingsOpen && (event.key === Qt.Key_Down || event.key === Qt.Key_Up)) {
       list.forceActiveFocus()
       choose(list.currentIndex + (event.key === Qt.Key_Down ? 1 : -1))
@@ -162,7 +220,7 @@ Rectangle {
   }
   component Tool: Action {
     bordered: false
-    horizontalPadding: view.width < Style.space(360) ? Style.spacing.labelGap : Style.spacing.controlPaddingX
+    horizontalPadding: view.width < Style.space(420) ? Style.spacing.labelGap : Style.spacing.controlGap
   }
   component Actions: Flow {
     required property var items
@@ -203,6 +261,18 @@ Rectangle {
         leftPadding: Math.max(0, view.width - filters.width - view.gap - tools.width)
         Row {
           id: tools
+          Repeater {
+            model: ["time", "apps"]
+            Tool {
+              required property string modelData
+              visible: !search.text.trim()
+              text: view.strings.t(modelData)
+              readonly property string hint: modelData === "time" ? "switchTime" : "switchApps"
+              tooltipText: view.strings.t(hint) + " (Ctrl+G)"
+              selected: view.sortMode === modelData
+              onClicked: view.sortMode = modelData
+            }
+          }
           Tool {
             iconText: view.searching ? "󰅖" : "󰍉"
             tooltipText: view.strings.t(view.searching ? "closeSearch" : "search") + (view.searching ? " (Esc)" : " (Ctrl+F)")
@@ -218,12 +288,9 @@ Rectangle {
           }
           Tool {
             iconText: "󰒓"
-            tooltipText: view.strings.t("settings")
+            tooltipText: view.strings.t("settings") + " (Ctrl+,)"
             selected: view.settingsOpen
-            onClicked: {
-              view.settingsOpen = !view.settingsOpen
-              view.confirm = ""
-            }
+            onClicked: view.toggleSettings()
           }
         }
       }
@@ -238,6 +305,15 @@ Rectangle {
       visible: view.settingsOpen
       Layout.fillWidth: true
       spacing: view.gap
+      Toggle {
+        id: heightSwitch
+        Layout.fillWidth: true
+        label: view.strings.t("fullHeight")
+        foreground: view.ink
+        enabled: !!view.stateData
+        checked: !!view.stateData?.fullHeight
+        onClicked: view.service.send({action: "settings", fullHeight: !checked})
+      }
       Label { text: view.strings.t("archive"); font.bold: true }
       Label { Layout.fillWidth: true; wrapMode: Text.Wrap; text: view.strings.t("privacy") }
       Flow {
@@ -297,6 +373,7 @@ Rectangle {
       Layout.fillWidth: true
       foreground: view.ink
       placeholderText: view.strings.t("search")
+      onTextChanged: view.resetPosition()
       maximumLength: 160
       activeFocusOnTab: true
     }
@@ -341,8 +418,9 @@ Rectangle {
         width: list.width
         spacing: view.gap
         Label {
-          visible: line.index === 0 || list.model[line.index - 1]?.row.active !== line.row.active
-          text: view.strings.t(line.row.active ? "active" : "history")
+          readonly property var previous: list.model[line.index - 1]
+          visible: line.index === 0 || (view.byApp ? previous?.row.active !== line.row.active : previous?.day !== line.modelData.day)
+          text: view.byApp ? view.strings.t(line.row.active ? "active" : "history") : view.dateLabel(line.row)
           font.bold: true
           opacity: 0.8
         }
@@ -382,28 +460,38 @@ Rectangle {
             spacing: Style.spacing.labelGap
             RowLayout {
               width: parent.width
-              Label { text: view.glyph(line.row); font.pixelSize: Style.font.icon }
+              Label {
+                text: line.group ? (line.showing ? "󰅃" : "󰅀") : view.glyph(line.row)
+                font.pixelSize: Style.font.icon
+              }
               Label {
                 Layout.fillWidth: true
                 text: line.row.source || line.row.app || view.strings.t("title")
                 font.bold: line.unread || line.group
               }
               Label {
-                visible: line.unread
-                text: line.group ? view.strings.t("newCount").arg(view.number(line.modelData.unread)).arg(view.number(line.modelData.items.length)) : view.strings.t("new")
-                color: Commons.Color.accent
+                visible: !view.byApp && view.filter !== "active" && line.modelData.items.some(item => item.active)
+                text: view.strings.t("active")
+                font.pixelSize: Style.font.bodySmall
+              }
+              Label {
+                visible: line.group || line.unread
+                text: !line.group ? view.strings.t("new")
+                  : line.modelData.unread === line.modelData.items.length
+                    ? view.strings.t("allNew").arg(view.number(line.modelData.unread))
+                    : line.unread ? view.strings.t("newCount").arg(view.number(line.modelData.unread)).arg(view.number(line.modelData.items.length))
+                    : view.count("items", line.modelData.items.length)
+                color: line.unread ? Commons.Color.accent : view.ink
                 font.bold: true
                 font.pixelSize: Style.font.bodySmall
               }
               Label {
-                text: line.group
-                  ? (line.unread ? "" : view.count("items", line.modelData.items.length)) + (line.showing ? " 󰅃" : " 󰅀")
-                  : line.row.urgency === 2 ? "! " + view.strings.t("critical") : ""
+                visible: line.row.urgency === 2
+                text: "! " + view.strings.t("critical")
                 font.bold: true
               }
               Label {
-                visible: !line.group || !line.showing
-                text: new Date(line.row.ts * 1000).toLocaleString(Qt.locale(Commons.I18n.formatLocale), "dd MMM HH:mm")
+                text: view.timeLabel(line.modelData.items)
                 font.pixelSize: Style.font.bodySmall
                 opacity: 0.75
               }

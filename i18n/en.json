@@ -1,4 +1,6 @@
 {
+  "fullHeight":"Full screen height",
+  "time":"Time", "apps":"Apps", "switchTime":"Sort by time", "switchApps":"Group by app", "today":"Today", "allNew":"%1 new",
   "caughtUp":"No unread notifications", "showAll":"Show all notifications",
   "unreadTab":"Unread (%1)", "closeSearch":"Close search",
   "new":"New", "newCount":"%1 of %2 new", "unreadCount":"%1 unread",

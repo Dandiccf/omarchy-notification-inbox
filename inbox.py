@@ -60,7 +60,7 @@ class Store:
         self.previous = None
         self.undo = []
         self.until = 0
-        self.state = {"version": 1, "since": 0, "archive": [], "read": [], "hidden": [], "days": 7, "limit": 500}
+        self.state = {"version": 1, "fullHeight": False, "since": 0, "archive": [], "read": [], "hidden": [], "days": 7, "limit": 500}
         if self.path.exists():
             data = load(self.path, 32_000_000)
             if data.get("version") != 1:
@@ -73,6 +73,8 @@ class Store:
             self.settings(data)
 
     def settings(self, values):
+        if isinstance(values.get("fullHeight"), bool):
+            self.state["fullHeight"] = values["fullHeight"]
         for name, options in (("days", (1, 3, 7, 14, 30)), ("limit", (50, 100, 250, 500))):
             if values.get(name) in options:
                 self.state[name] = values[name]
@@ -162,7 +164,7 @@ class Store:
             if token not in hidden:
                 visible.append(dict(row, token=token, active=key in active, unread=key not in read))
         visible.sort(key=lambda row: (row["active"], row["ts"], row["key"]), reverse=True)
-        return dict(rows=visible, error=len(self.valid) != 2, undo=now < self.until,
+        return dict(rows=visible, fullHeight=state["fullHeight"], error=len(self.valid) != 2, undo=now < self.until,
                     enabled=bool(state["since"]), days=state["days"], limit=state["limit"],
                     copies=len(state["archive"]))
 

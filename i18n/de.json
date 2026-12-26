@@ -1,4 +1,6 @@
 {
+  "fullHeight":"Volle Bildschirmhöhe",
+  "time":"Zeit", "apps":"Apps", "switchTime":"Nach Zeit sortieren", "switchApps":"Nach App gruppieren", "today":"Heute", "allNew":"%1 neu",
   "caughtUp":"Keine ungelesenen Meldungen", "showAll":"Alle Meldungen anzeigen",
   "unreadTab":"Ungelesen (%1)", "closeSearch":"Suche schließen",
   "new":"Neu", "newCount":"%1 von %2 neu", "unreadCount":"%1 ungelesen",
